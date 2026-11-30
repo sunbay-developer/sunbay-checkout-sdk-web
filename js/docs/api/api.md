@@ -921,6 +921,7 @@ ErrorCode.VALIDATION_ERROR; // 'VALIDATION_ERROR'
 | `REQUEST_TIMEOUT`        | A protocol command timed out.                                                     | reject            |
 | `PAYMENT_FLOW_ERROR`     | An error in the payment flow (surfaced via a failed outcome or the `error` event). | — / event        |
 | `UNSUPPORTED_CAPABILITY` | An explicitly requested capability is not supported by the runtime.               | reject            |
+| `CANCELLED`              | The operation was cancelled by the caller (abort signal or unmount), not a failure. | reject          |
 
 > There is intentionally no generic `retryable` boolean. Use the specific `code`
 > to decide recovery, and never re-charge on a `pending` outcome. `message` is for
