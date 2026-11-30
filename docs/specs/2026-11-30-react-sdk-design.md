@@ -264,4 +264,5 @@ Strict Mode 的处理位置：js 层补取消能力（`signal` + 统一取消码
 
 ## 13. 待确认
 
-- 同一个 `checkoutClientSecret` 重复 `initialize`：用户记得可以，实现第一步用 Dev 探针验证（不阻塞批准）。
+- 同一个 `checkoutClientSecret` 重复 `initialize`：**已确认可以**（2026-11-30，Dev）。探针 `test-e2e/tests/c10-secret-reuse.spec.ts`（`C10-01`）用同一组 `sessionId` + `checkoutClientSecret` 先 `createCheckout`，`destroy` 后再次 `createCheckout`，第二次成功，`getSession()` 返回同一个 `sessionId`。Task 6 按主方案实现，不需要 §11a 的回退方案。
+  - 附注：运行时 Dev 的 `/v2/checkout/session/create` 要求请求体带 `transactionRequestId`（缺失时返回 `C16 Parameter cannot be empty:txnReqId`），而 `test-e2e/server/server.mjs` 有意不传，所以当前所有依赖真实会话的 e2e 用例都会失败。本次探针在本地临时加上该字段运行，未提交该改动，需另行决定。
