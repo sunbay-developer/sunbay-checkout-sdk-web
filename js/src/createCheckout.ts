@@ -33,6 +33,9 @@ import {
 /** Handshake timeout (ms): matches the transport handshake timeout (15s). */
 const HANDSHAKE_TIMEOUT_MS = 15_000;
 
+/** Message of the CANCELLED error (must never contain secrets). */
+const CANCEL_MESSAGE = 'createCheckout was cancelled';
+
 /**
  * Internal transport factory injectable when creating a CheckoutInstance (test/advanced use only).
  *
@@ -83,6 +86,13 @@ export interface CreateCheckoutOptions {
     billingAddress?: AddressInfo;
     /** Host-collected shipping address (complete = address + name + phone). Same rules as above. */
     shippingAddress?: AddressInfo;
+    /**
+     * Optional cancellation signal. Aborting before the returned promise resolves destroys the
+     * hidden runtime iframe and rejects with a `CANCELLED` error (an already aborted signal
+     * rejects without creating any iframe). Aborting after the instance has resolved has no
+     * effect: call `destroy()` on the instance instead.
+     */
+    signal?: AbortSignal;
     /** Internal injection point: custom transport factory (test use; not part of the public API contract). */
     __transportFactory?: TransportFactory;
 }
@@ -112,7 +122,7 @@ const defaultTransportFactory: TransportFactory = ({ checkoutId, hostOrigin }) =
  *
  * @param opts - Checkout parameters.
  * @returns A ready CheckoutInstance.
- * @throws reject INVALID_OPTIONS (missing/blank/non-string checkoutClientSecret, before any iframe
+ * @throws reject CANCELLED (`signal` aborted before the instance resolved) / INVALID_OPTIONS (missing/blank/non-string checkoutClientSecret, before any iframe
  *         is created) / RUNTIME_LOAD_FAILED (handshake timeout) / PROTOCOL_UNSUPPORTED (no common major
  *         version) / or the initialize business error.
  * @example
@@ -131,69 +141,103 @@ export async function createCheckout(opts: CreateCheckoutOptions): Promise<Check
     if (customerSecret !== undefined && customerSecret !== null && typeof customerSecret !== 'string') {
         throw makeError(ErrorCode.INVALID_OPTIONS, 'customerAccessSecret must be a string');
     }
+    const signal = opts.signal;
+    if (signal?.aborted) {
+        throw makeError(ErrorCode.CANCELLED, CANCEL_MESSAGE);
+    }
     const checkoutId = genId('co');
     const hostOrigin = resolveHostOrigin(opts.env, opts.hostOrigin);
     const factory = opts.__transportFactory ?? defaultTransportFactory;
     const transport = factory({ checkoutId, hostOrigin });
 
-    // Start the hosted main iframe (hidden, 0 size).
-    transport.createHiddenIframe();
-
-    let hello: RuntimeHello;
-    try {
-        hello = await waitForHello(transport);
-    } catch (err) {
-        transport.destroy();
-        throw err;
-    }
-
-    // Pick a common major version.
-    if (!hello.supportedMajorVersions.includes(PROTOCOL_MAJOR)) {
-        transport.destroy();
-        throw makeError(
-            ErrorCode.PROTOCOL_UNSUPPORTED,
-            `No common major protocol version: SDK=${PROTOCOL_MAJOR}, runtime=${JSON.stringify(hello.supportedMajorVersions)}`
-        );
-    }
-
-    // Inject the negotiated runtimeId: must happen before sending initialize, otherwise the
-    // outbound envelope's runtimeId is an empty string, gets silently dropped by the main
-    // endpoint, and causes initialize to time out.
-    transport.setRuntimeId(hello.runtimeId);
-
-    // Send initialize.
-    const initReq: InitializeReq = {
-        sessionId: opts.sessionId,
-        checkoutClientSecret: opts.checkoutClientSecret,
-        // Not provided (undefined / null / blank) is omitted from the wire entirely.
-        ...(typeof customerSecret === 'string' && customerSecret.trim() !== ''
-            ? { customerAccessSecret: customerSecret }
-            : {}),
-        locale: opts.locale,
-        appearance: opts.appearance,
-        paymentMethods: opts.paymentMethods,
-        billingAddress: opts.billingAddress,
-        shippingAddress: opts.shippingAddress,
+    // Destroy the transport at most once, whichever path (cancel or failure) gets there first.
+    let destroyed = false;
+    const destroyOnce = (): void => {
+        if (!destroyed) {
+            destroyed = true;
+            transport.destroy();
+        }
     };
-    let initResp: InitializeResp;
-    try {
-        initResp = (await transport.request('initialize', initReq)) as InitializeResp;
-    } catch (err) {
-        transport.destroy();
-        throw err as CheckoutError;
-    }
 
-    return new CheckoutInstance({
-        checkoutId,
-        runtimeId: hello.runtimeId,
-        hostOrigin,
-        transport,
-        capabilities: initResp.capabilities,
-        session: initResp.session,
-        initialWarnings: initResp.warnings,
-        appearance: opts.appearance,
-        locale: opts.locale,
+    // Abort handling: destroy at once and reject the in-flight step via `guard`.
+    let onAbort: (() => void) | undefined;
+    const cancelled = new Promise<never>((_, reject) => {
+        if (!signal) {
+            return;
+        }
+        onAbort = () => {
+            destroyOnce();
+            reject(makeError(ErrorCode.CANCELLED, CANCEL_MESSAGE));
+        };
+        signal.addEventListener('abort', onAbort, { once: true });
     });
+    cancelled.catch(() => {});
+    const guard = <T>(p: Promise<T>): Promise<T> => (signal ? Promise.race([p, cancelled]) : p);
+
+    try {
+        // Start the hosted main iframe (hidden, 0 size).
+        transport.createHiddenIframe();
+
+        let hello: RuntimeHello;
+        try {
+            hello = await guard(waitForHello(transport));
+        } catch (err) {
+            destroyOnce();
+            throw err;
+        }
+
+        // Pick a common major version.
+        if (!hello.supportedMajorVersions.includes(PROTOCOL_MAJOR)) {
+            destroyOnce();
+            throw makeError(
+                ErrorCode.PROTOCOL_UNSUPPORTED,
+                `No common major protocol version: SDK=${PROTOCOL_MAJOR}, runtime=${JSON.stringify(hello.supportedMajorVersions)}`
+            );
+        }
+
+        // Inject the negotiated runtimeId: must happen before sending initialize, otherwise the
+        // outbound envelope's runtimeId is an empty string, gets silently dropped by the main
+        // endpoint, and causes initialize to time out.
+        transport.setRuntimeId(hello.runtimeId);
+
+        // Send initialize.
+        const initReq: InitializeReq = {
+            sessionId: opts.sessionId,
+            checkoutClientSecret: opts.checkoutClientSecret,
+            // Not provided (undefined / null / blank) is omitted from the wire entirely.
+            ...(typeof customerSecret === 'string' && customerSecret.trim() !== ''
+                ? { customerAccessSecret: customerSecret }
+                : {}),
+            locale: opts.locale,
+            appearance: opts.appearance,
+            paymentMethods: opts.paymentMethods,
+            billingAddress: opts.billingAddress,
+            shippingAddress: opts.shippingAddress,
+        };
+        let initResp: InitializeResp;
+        try {
+            initResp = (await guard(transport.request('initialize', initReq))) as InitializeResp;
+        } catch (err) {
+            destroyOnce();
+            throw err as CheckoutError;
+        }
+
+        return new CheckoutInstance({
+            checkoutId,
+            runtimeId: hello.runtimeId,
+            hostOrigin,
+            transport,
+            capabilities: initResp.capabilities,
+            session: initResp.session,
+            initialWarnings: initResp.warnings,
+            appearance: opts.appearance,
+            locale: opts.locale,
+        });
+    } finally {
+        if (signal && onAbort) {
+            signal.removeEventListener('abort', onAbort);
+        }
+    }
 }
 
 /** Wait for RuntimeHello; reject RUNTIME_LOAD_FAILED on timeout. */
