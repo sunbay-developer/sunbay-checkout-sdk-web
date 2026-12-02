@@ -2,13 +2,13 @@
 // suite and provides renderHook on Testing Library versions that lack it (v12,
 // used for React 16/17).
 import * as rtl from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, version as reactVersion } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 
 export const { act, cleanup, render, screen, waitFor } = rtl;
 
-/** True when React runs effects twice under Strict Mode (React 18 and 19). */
-export const IS_STRICT_DOUBLE_EFFECT = ['18', '19'].includes(process.env.REACT_VERSION ?? '18');
+/** True when React runs effects twice under Strict Mode (React 18 and 19). Derived from the loaded React. */
+export const IS_STRICT_DOUBLE_EFFECT = Number(reactVersion.split('.')[0]) >= 18;
 
 interface RenderHookOptions<Props> {
     initialProps?: Props;

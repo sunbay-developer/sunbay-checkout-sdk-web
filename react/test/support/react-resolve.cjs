@@ -16,6 +16,9 @@ if (!suffix) throw new Error(`Unsupported REACT_VERSION: ${process.env.REACT_VER
 const nm = path.join(__dirname, '..', '..', 'node_modules');
 const dom = suffix.replace('react', 'react-dom');
 
+// Flag read by test/setup.ts to prove this hook ran in the worker.
+globalThis.__REACT_RESOLVE_HOOK__ = true;
+
 const original = Module._resolveFilename;
 Module._resolveFilename = function (request, ...rest) {
     let mapped = request;

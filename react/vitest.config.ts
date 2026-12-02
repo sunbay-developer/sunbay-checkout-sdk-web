@@ -27,6 +27,8 @@ export default defineConfig({
         environment: 'jsdom',
         setupFiles: ['test/setup.ts'],
         env: { REACT_VERSION: reactVersion },
+        // The preload hook (react-resolve.cjs) only works with child processes: it needs
+        // pool 'forks' so execArgv --require applies. test/setup.ts throws if it did not run.
         pool: 'forks',
         poolOptions: { forks: { execArgv: ['--require', resolveReactPreload] } },
         typecheck: { enabled: true, include: ['test/**/*.test-d.ts'] },
