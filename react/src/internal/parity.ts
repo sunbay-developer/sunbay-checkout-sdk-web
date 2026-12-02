@@ -29,3 +29,7 @@ type ElementEventName = 'elementReady' | 'ready' | 'change' | 'focus' | 'blur' |
 /** Fails `tsc` when js adds an `EventName` that react classified as neither instance nor element. */
 type Unclassified = Exclude<EventName, InstanceEventName | ElementEventName>;
 export const ALL_EVENTS_CLASSIFIED: [Unclassified] extends [never] ? true : never = true;
+
+/** Fails `tsc` when a react-side member no longer exists in js `EventName` (stale entry). */
+type Stale = Exclude<InstanceEventName | ElementEventName, EventName>;
+export const NO_STALE_EVENTS: [Stale] extends [never] ? true : never = true;

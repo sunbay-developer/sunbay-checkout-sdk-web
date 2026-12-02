@@ -13,8 +13,11 @@ import { AddressElement, CheckoutProvider, useCheckoutEvent, useConfirm } from '
 describe('public types', () => {
     it('CheckoutProvider requires options', () => {
         expectTypeOf<ComponentProps<typeof CheckoutProvider>['options']>().not.toBeAny();
+        type Props = ComponentProps<typeof CheckoutProvider>;
+        expectTypeOf<undefined>().not.toExtend<Props['options']>();
+        // Only `options` is missing; `children` alone is not enough.
         // @ts-expect-error options is required
-        const props: ComponentProps<typeof CheckoutProvider> = {};
+        const props: Props = { children: null };
         void props;
     });
 
@@ -30,9 +33,16 @@ describe('public types', () => {
     it('AddressElement requires options.mode', () => {
         expectTypeOf<ComponentProps<typeof AddressElement>['options']>().toEqualTypeOf<AddressElementOptions>();
         expectTypeOf<AddressElementOptions>().toHaveProperty('mode');
+        expectTypeOf<undefined>().not.toExtend<AddressElementOptions['mode']>();
+        // The options object is otherwise valid (all optional keys present); only `mode` is missing.
+        type WithoutMode = Omit<AddressElementOptions, 'mode'>;
+        expectTypeOf<WithoutMode>().not.toEqualTypeOf<AddressElementOptions>();
         // @ts-expect-error mode is required
-        const bad: AddressElementOptions = {};
+        const bad: AddressElementOptions = {} as WithoutMode;
         void bad;
+        // @ts-expect-error <AddressElement> without options (mode) is rejected
+        const noOpts: ComponentProps<typeof AddressElement> = {};
+        void noOpts;
     });
 
     it('useCheckoutEvent infers the payload from the event name', () => {
