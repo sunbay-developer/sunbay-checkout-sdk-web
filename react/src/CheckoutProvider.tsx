@@ -9,7 +9,7 @@ import type {
 } from '@sunbay/checkout-sdk-js';
 import { CheckoutContext } from './context';
 import type { CheckoutContextValue, CheckoutStatus } from './context';
-import { shallowEqual } from './internal/shallowEqual';
+import { structuralEqual } from './internal/structuralEqual';
 
 declare const process: { env?: { NODE_ENV?: string } } | undefined;
 
@@ -90,6 +90,7 @@ export function CheckoutProvider(props: CheckoutProviderProps) {
     const appliedRef = useRef<Partial<Pick<CheckoutProviderOptions, UpdateKey>>>(
         pickUpdatable(options),
     );
+    const destroyedRef = useRef<WeakSet<CheckoutInstance>>(new WeakSet());
     const subscribersRef = useRef<Set<WarningHandler>>(new Set());
     const recordRef = useRef<WarningRecord>({ buffer: [], delivered: new WeakMap() });
 
@@ -168,6 +169,7 @@ export function CheckoutProvider(props: CheckoutProviderProps) {
             cancelled = true;
             controller.abort();
             if (instance) {
+                destroyedRef.current.add(instance);
                 instance.off('warning', onInstanceWarning);
                 instance.destroy();
             }
@@ -183,19 +185,56 @@ export function CheckoutProvider(props: CheckoutProviderProps) {
         }
         const next = pickUpdatable(optionsRef.current);
         const patch: Partial<Pick<CheckoutProviderOptions, UpdateKey>> = {};
-        let changed = false;
+        const sent: UpdateKey[] = [];
+        let advanced = false;
         for (const k of UPDATE_KEYS) {
-            if (!shallowEqual(appliedRef.current[k], next[k])) {
-                (patch as Record<string, unknown>)[k] = next[k];
-                changed = true;
+            if (!structuralEqual(appliedRef.current[k], next[k])) {
+                advanced = true;
+                // A value that became undefined has nothing to send (JSON would drop it).
+                if (next[k] !== undefined) {
+                    (patch as Record<string, unknown>)[k] = next[k];
+                    sent.push(k);
+                }
             }
         }
-        if (changed) {
-            appliedRef.current = next;
-            current.updateCheckout(patch).catch(() => {
-                // Update failures (for example after destroy) must not become unhandled rejections.
-            });
+        if (!advanced) {
+            return;
         }
+        const previous = appliedRef.current;
+        appliedRef.current = next;
+        if (sent.length === 0) {
+            return;
+        }
+        const onFailure = (failure: unknown) => {
+            if (destroyedRef.current.has(current)) {
+                return;
+            }
+            // Restore the failed keys so a later render sends them again, unless a newer value
+            // has been applied in the meantime.
+            const restored = { ...appliedRef.current } as Record<string, unknown>;
+            for (const k of sent) {
+                if (appliedRef.current[k] === next[k]) {
+                    restored[k] = previous[k];
+                }
+            }
+            appliedRef.current = restored as Partial<Pick<CheckoutProviderOptions, UpdateKey>>;
+            if (isDevelopment()) {
+                const code = (failure as { code?: unknown } | null)?.code;
+                // Only the error code is logged: never option values or secrets.
+                console.warn(
+                    `[checkout-sdk-react] updateCheckout failed (code: ${
+                        typeof code === 'string' ? code : 'UNKNOWN'
+                    }). It will be retried on the next render.`,
+                );
+            }
+        };
+        let pending: Promise<unknown>;
+        try {
+            pending = Promise.resolve(current.updateCheckout(patch));
+        } catch (failure) {
+            pending = Promise.reject(failure);
+        }
+        pending.catch(onFailure);
     });
 
     // paymentMethods is creation-time only: warn once in development when it changes.
@@ -205,7 +244,7 @@ export function CheckoutProvider(props: CheckoutProviderProps) {
         if (
             !warnedRef.current &&
             isDevelopment() &&
-            !shallowEqual(initialPaymentMethods.current, options.paymentMethods)
+            !structuralEqual(initialPaymentMethods.current, options.paymentMethods)
         ) {
             warnedRef.current = true;
             console.warn(

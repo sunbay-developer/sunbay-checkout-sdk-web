@@ -36,6 +36,8 @@ export interface FakeCheckout {
     emit(event: string, payload?: unknown, target?: FakeInstance): void;
     /** When true, aborting the signal does not reject the pending call (simulates a late result). */
     ignoreAbort: boolean;
+    /** Warnings replayed once to the first `warning` listener of each instance (mirrors js). */
+    initialWarnings: unknown[];
     /** Signal passed to the latest call. */
     signal(): AbortSignal | undefined;
 }
@@ -60,6 +62,7 @@ export function createFakeCheckout(): FakeCheckout {
 
     const createInstance = (): FakeInstance => {
         const handlers = new Map<string, Set<Handler>>();
+        let replayed = false;
         return {
             handlers,
             create: vi.fn(),
@@ -69,6 +72,10 @@ export function createFakeCheckout(): FakeCheckout {
                     handlers.set(event, new Set());
                 }
                 handlers.get(event)!.add(handler);
+                if (event === 'warning' && !replayed) {
+                    replayed = true;
+                    fake.initialWarnings.forEach((w) => handler(w));
+                }
             }),
             off: vi.fn((event: string, handler: Handler) => {
                 handlers.get(event)?.delete(handler);
@@ -125,6 +132,7 @@ export function createFakeCheckout(): FakeCheckout {
             target.handlers.get(event)?.forEach((h) => h(payload));
         },
         ignoreAbort: false,
+        initialWarnings: [],
         signal: () => latest().options.signal,
     };
     current = fake;

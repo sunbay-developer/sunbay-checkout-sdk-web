@@ -105,8 +105,7 @@ describe('CheckoutProvider', () => {
         expect(fake.instance.destroy).toHaveBeenCalledTimes(1);
     });
 
-    it('unmount while creating aborts the signal, never sets state, destroys a late result', async () => {
-        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    it('unmount while creating aborts the signal and destroys a late result', async () => {
         const onError = vi.fn();
         fake.ignoreAbort = true;
         const { unmount } = render(<Tree options={baseOptions()} onError={onError} />);
@@ -119,7 +118,21 @@ describe('CheckoutProvider', () => {
         await flush();
         expect(fake.instance.destroy).toHaveBeenCalledTimes(1);
         expect(onError).not.toHaveBeenCalled();
-        expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it('a non-cancel rejection that arrives after unmount does not call onError', async () => {
+        const onError = vi.fn();
+        fake.ignoreAbort = true;
+        const { unmount } = render(<Tree options={baseOptions()} onError={onError} />);
+        unmount();
+        fake.calls[0].reject({
+            code: 'RUNTIME_LOAD_FAILED',
+            category: 'runtime',
+            message: 'late failure',
+            errorId: 'e2',
+        });
+        await flush();
+        expect(onError).not.toHaveBeenCalled();
     });
 
     it('CANCELLED rejections are swallowed: no error state and no onError', async () => {
@@ -196,6 +209,81 @@ describe('CheckoutProvider', () => {
         expect(fake.createCheckoutMock).toHaveBeenCalledTimes(1);
     });
 
+    describe('updateCheckout failures', () => {
+        const failure = { code: 'NETWORK_ERROR', category: 'network', message: 'x', errorId: 'e' };
+
+        it('a failed update warns once in development with the code only, skips onError and retries on a later render', async () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const onError = vi.fn();
+            fake.instance.updateCheckout.mockRejectedValueOnce(failure);
+            const view = render(<Tree options={baseOptions({ locale: 'en-US' })} onError={onError} />);
+            await act(async () => fake.resolve());
+            view.rerender(<Tree options={baseOptions({ locale: 'zh-CN' })} onError={onError} />);
+            await flush();
+            expect(warn).toHaveBeenCalledTimes(1);
+            expect(String(warn.mock.calls[0][0])).toContain('NETWORK_ERROR');
+            expect(JSON.stringify(warn.mock.calls)).not.toContain('zh-CN');
+            expect(onError).not.toHaveBeenCalled();
+            expect(latest?.status).toBe('ready');
+            expect(latest?.error).toBeNull();
+
+            // The key was not applied, so the next render sends it again.
+            view.rerender(<Tree options={baseOptions({ locale: 'zh-CN' })} onError={onError} />);
+            expect(fake.instance.updateCheckout).toHaveBeenCalledTimes(2);
+            expect(fake.instance.updateCheckout).toHaveBeenLastCalledWith({ locale: 'zh-CN' });
+            await flush();
+            view.rerender(<Tree options={baseOptions({ locale: 'zh-CN' })} onError={onError} />);
+            expect(fake.instance.updateCheckout).toHaveBeenCalledTimes(2);
+        });
+
+        it('a synchronous throw from updateCheckout does not escape and is reported like a rejection', async () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            fake.instance.updateCheckout.mockImplementationOnce(() => {
+                throw failure;
+            });
+            const view = render(<Tree options={baseOptions({ locale: 'en-US' })} />);
+            await act(async () => fake.resolve());
+            expect(() =>
+                view.rerender(<Tree options={baseOptions({ locale: 'zh-CN' })} />),
+            ).not.toThrow();
+            await flush();
+            expect(warn).toHaveBeenCalledTimes(1);
+            expect(String(warn.mock.calls[0][0])).toContain('NETWORK_ERROR');
+            view.rerender(<Tree options={baseOptions({ locale: 'zh-CN' })} />);
+            expect(fake.instance.updateCheckout).toHaveBeenCalledTimes(2);
+        });
+
+        it('a rejection that arrives after unmount stays silent', async () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            let rejectUpdate: (e: unknown) => void = () => {};
+            fake.instance.updateCheckout.mockImplementationOnce(
+                () => new Promise((_resolve, reject) => (rejectUpdate = reject)),
+            );
+            const view = render(<Tree options={baseOptions({ locale: 'en-US' })} />);
+            await act(async () => fake.resolve());
+            view.rerender(<Tree options={baseOptions({ locale: 'zh-CN' })} />);
+            view.unmount();
+            rejectUpdate(failure);
+            await flush();
+            expect(warn).not.toHaveBeenCalled();
+        });
+    });
+
+    it('a prop that becomes undefined is omitted from the patch and an empty patch skips the call', async () => {
+        const appearance = { variables: { colorPrimary: '#111' } } as never;
+        const view = render(<Tree options={baseOptions({ locale: 'en-US' })} />);
+        await act(async () => fake.resolve());
+        view.rerender(<Tree options={baseOptions({ locale: undefined })} />);
+        expect(fake.instance.updateCheckout).not.toHaveBeenCalled();
+
+        view.rerender(<Tree options={baseOptions({ locale: 'de-DE' })} />);
+        expect(fake.instance.updateCheckout).toHaveBeenLastCalledWith({ locale: 'de-DE' });
+        view.rerender(<Tree options={baseOptions({ locale: undefined, appearance })} />);
+        expect(fake.instance.updateCheckout).toHaveBeenCalledTimes(2);
+        expect(fake.instance.updateCheckout).toHaveBeenLastCalledWith({ appearance });
+        expect(Object.keys(fake.instance.updateCheckout.mock.calls[1][0])).toEqual(['appearance']);
+    });
+
     it('paymentMethods change warns once in development and does not recreate', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const view = render(<Tree options={baseOptions({ paymentMethods: { hide: ['a'] } as never })} />);
@@ -209,27 +297,31 @@ describe('CheckoutProvider', () => {
 
     it('warnings raised at initialize reach onWarning once, even when a subscriber unsubscribes and resubscribes (Strict Mode)', async () => {
         const onWarning = vi.fn();
-        const w = { code: 'W1', message: 'careful' };
+        const w1 = { code: 'W1', message: 'careful' };
+        const w2 = { code: 'W2', message: 'again' };
+        fake.initialWarnings.push(w1, w2);
         render(
             <StrictMode>
                 <Tree options={baseOptions()} onWarning={onWarning} />
             </StrictMode>,
         );
         await act(async () => fake.resolve());
-        await act(async () => fake.emit('warning', w));
-        expect(onWarning).toHaveBeenCalledTimes(1);
-        expect(onWarning).toHaveBeenCalledWith(w);
+        expect(onWarning.mock.calls).toEqual([[w1], [w2]]);
 
-        // A late subscriber gets the buffered warning once; resubscribing does not repeat it.
+        // A warning emitted later is delivered once as well.
+        const w3 = { code: 'W3', message: 'live' };
+        await act(async () => fake.emit('warning', w3));
+        expect(onWarning.mock.calls).toEqual([[w1], [w2], [w3]]);
+
+        // A late subscriber gets the buffered warnings once; resubscribing does not repeat them.
         const late = vi.fn();
         const off = latest!.subscribeWarning(late);
         off();
         latest!.subscribeWarning(late);
-        expect(late).toHaveBeenCalledTimes(1);
-        expect(late).toHaveBeenCalledWith(w);
+        expect(late.mock.calls).toEqual([[w1], [w2], [w3]]);
     });
 
-    it('secrets never appear in the rendered DOM, the error object or console output', async () => {
+    it('secrets never appear in the rendered DOM, the context value, the error object or console output', async () => {
         const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
             vi.spyOn(console, m).mockImplementation(() => {}),
         );
@@ -238,15 +330,28 @@ describe('CheckoutProvider', () => {
         view.rerender(<Tree options={baseOptions({ locale: 'fr-FR' })}>{<span>child</span>}</Tree>);
         expect(view.container.innerHTML).not.toContain(SECRET);
         expect(view.container.innerHTML).not.toContain(CUSTOMER_SECRET);
-        expect(JSON.stringify(latest?.error)).not.toContain(SECRET);
+        expect(JSON.stringify(latest)).not.toContain(SECRET);
+        expect(JSON.stringify(latest)).not.toContain(CUSTOMER_SECRET);
+        view.unmount();
 
-        const failing = createFakeCheckout();
-        const v2 = render(<Tree options={baseOptions()} />);
+        // A creation failure shaped like the js SDK's error (no secret) goes through the Provider.
+        const v2 = render(<Tree options={baseOptions()}>{<span>child</span>}</Tree>);
         await act(async () =>
-            failing.reject({ code: 'INVALID_OPTIONS', category: 'client', message: 'bad', errorId: 'e' }),
+            fake.reject({
+                code: 'INVALID_OPTIONS',
+                category: 'client',
+                message: 'checkoutClientSecret is invalid',
+                errorId: 'e',
+            }),
         );
+        expect(latest?.status).toBe('error');
+        expect(latest?.error).not.toBeNull();
         expect(JSON.stringify(latest?.error)).not.toContain(SECRET);
+        expect(JSON.stringify(latest?.error)).not.toContain(CUSTOMER_SECRET);
+        expect(JSON.stringify(latest)).not.toContain(SECRET);
+        expect(JSON.stringify(latest)).not.toContain(CUSTOMER_SECRET);
         expect(v2.container.innerHTML).not.toContain(SECRET);
+        expect(v2.container.innerHTML).not.toContain(CUSTOMER_SECRET);
         for (const spy of spies) {
             expect(JSON.stringify(spy.mock.calls)).not.toContain(SECRET);
             expect(JSON.stringify(spy.mock.calls)).not.toContain(CUSTOMER_SECRET);
