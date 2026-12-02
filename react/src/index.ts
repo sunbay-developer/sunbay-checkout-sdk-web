@@ -35,3 +35,5 @@ export type {
     ExpressCheckoutElementProps,
 } from './elements';
 export type { ElementProps } from './elements/createElementComponent';
+export { useConfirm } from './hooks/useConfirm';
+export type { UseConfirmResult } from './hooks/useConfirm';
