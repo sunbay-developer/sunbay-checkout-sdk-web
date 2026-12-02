@@ -6,5 +6,6 @@ export default defineConfig({
         include: ['test/**/*.test.{ts,tsx}'],
         environment: 'jsdom',
         setupFiles: ['test/setup.ts'],
+        typecheck: { enabled: true, include: ['test/**/*.test-d.ts'] },
     },
 });
