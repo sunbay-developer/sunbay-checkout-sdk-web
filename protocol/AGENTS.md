@@ -3,6 +3,10 @@
 The **single source of truth** for the SDK ↔ hosted-runtime protocol contract.
 Read the repo-root `checkout-sdk-web/AGENTS.md` before starting.
 
+> **React impact:** protocol changes (commands, events, Element types, `PROTOCOL_MAJOR`, public
+> types) also follow the repo-root `AGENTS.md` §7 "JS ↔ React sync". Assess `react/` in the same
+> task and write `React impact: updated | none (<reason>)` in the commit body.
+
 ---
 
 ## 1. Responsibilities and boundaries

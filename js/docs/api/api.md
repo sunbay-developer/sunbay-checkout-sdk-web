@@ -356,6 +356,9 @@ resolves on the `elementReady` event.
   `ELEMENT_CONFLICT`.
 - On load failure the node is removed and the Promise rejects (`loadError`
   payload error, or `INVALID_OPTIONS` / `RUNTIME_LOAD_FAILED`).
+- If `unmount()` is called while the Element is loading, the Promise rejects with
+  `CANCELLED` (a caller cancel, not a failure). `destroy()` while loading rejects
+  with `INSTANCE_DESTROYED`.
 - **Throws** `INSTANCE_DESTROYED` synchronously if the Element is destroyed.
 
 The outer iframe's height tracks the content automatically; width stays `100%`.

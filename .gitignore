@@ -9,3 +9,4 @@ coverage/
 .env
 .env.*
 !.env.example
+test-e2e/harness/react.mjs

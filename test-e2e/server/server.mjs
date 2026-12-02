@@ -112,7 +112,13 @@ async function createSession(input) {
             priceCurrency: CONFIG.currency,
         },
         description: input.description ?? 'SDK e2e order',
-        productList: items,
+        // The v2 contract names item fields name/quantity/unitPrice; num/amount are kept for
+        // environments still on the older v2 DTO.
+        productList: items.map((i) => ({
+            ...i,
+            quantity: i.quantity ?? i.num,
+            unitPrice: i.unitPrice ?? i.amount,
+        })),
         // Session variants: default collect billing only; cases may override
         // (e.g. C3-09 requests collectShippingAddress:true).
         collectBillingAddress: input.collectBillingAddress ?? true,

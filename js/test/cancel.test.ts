@@ -126,6 +126,20 @@ describe('createCheckout signal', () => {
         expect(rig.destroy).toHaveBeenCalledTimes(1);
     });
 
+    it('an abort in the same tick as the initialize response still rejects CANCELLED and builds no instance', async () => {
+        const rig = makeRig();
+        const ac = new AbortController();
+        const p = caught(createCheckout(opts(rig, ac.signal)));
+        await vi.advanceTimersByTimeAsync(10);
+        rig.sendHello();
+        await vi.advanceTimersByTimeAsync(10);
+        // The response wins the race, then the abort fires before the continuation runs.
+        rig.resolveInit();
+        ac.abort();
+        expectCancelled(await p);
+        expect(rig.destroy).toHaveBeenCalledTimes(1);
+    });
+
     it('aborting after the instance resolved does not destroy the instance', async () => {
         const rig = makeRig();
         const ac = new AbortController();

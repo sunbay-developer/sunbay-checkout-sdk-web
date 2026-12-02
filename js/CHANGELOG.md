@@ -19,10 +19,16 @@ All notable changes to `@sunbay/checkout-sdk-js` are documented here. The format
   must handle `CANCELLED`. `destroy()` still rejects `INSTANCE_DESTROYED`; real load failures and
   timeouts still reject `RUNTIME_LOAD_FAILED`.
 
-- Default wallet buttons to the official plain brand mark. Explicit button types remain supported.
+## [0.4.0] - 2026-11-27
 
-- Add COF semantic appearance rules, creation-time density/action layouts and default-on `managementEnabled`.
-- Add a COF acceptance Example covering save, reuse, removal and customization.
+### Added
+
+- COF semantic appearance rules, creation-time density/action layouts and default-on `managementEnabled`.
+- A COF acceptance Example covering save, reuse, removal and customization.
+
+### Changed
+
+- Default wallet buttons to the official plain brand mark. Explicit button types remain supported.
 
 ## [0.3.0] - 2026-11-24
 

@@ -54,9 +54,10 @@ npm install @sunbay/checkout-sdk-js
 
 ## Versioning
 
-The `protocol` and `js` packages are published **in lockstep**: they always
-share the same version number, so a given `@sunbay/checkout-sdk-js` always pairs
-with the matching `@sunbay/checkout-sdk-protocol`. Releases are cut with
+The `protocol`, `js` and `react` packages are published **in lockstep**: they
+always share the same version number, so a given `@sunbay/checkout-sdk-js` always
+pairs with the matching `@sunbay/checkout-sdk-protocol` and
+`@sunbay/checkout-sdk-react`. Releases are cut with
 [`scripts/release.sh`](./scripts/release.sh).
 
 ## Development

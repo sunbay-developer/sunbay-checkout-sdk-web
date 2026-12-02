@@ -18,7 +18,7 @@ JS SDK（`@sunbay/checkout-sdk-js`，当前 0.4.0）已基本稳定。React 商�
 目标
 - 新包 `@sunbay/checkout-sdk-react`，位于 `sdk/web/react/`，加入 pnpm workspace。
 - 覆盖 JS SDK 当前全部公开能力（见 §5 能力映射表），不遗漏。
-- 兼容 React `>=16.8 <20`。
+- 兼容 React `>=16.9.0 <20.0.0`。
 - 完整的类型定义，ESM + CJS 双产物，tree-shakable。
 - 完整测试（见 §8）。
 - 文档：`react/README.md`、`react/docs/api.md`、迁移/接入指南。
@@ -38,7 +38,7 @@ JS SDK（`@sunbay/checkout-sdk-js`，当前 0.4.0）已基本稳定。React 商�
 
 - 语言：`sdk/web` 规则要求代码、注释、JSDoc、测试描述、代码内字符串全部英文。Markdown 文档不受限。
 - 包管理：pnpm，从仓库根执行。
-- `js` 作为 **peerDependency**（Stripe 方式），同时作为 devDependency 用 `workspace:*` 在本仓开发。`react`、`react-dom` 为 peerDependency，范围 `>=16.8 <20`。
+- `js` 作为 **peerDependency**（Stripe 方式），同时作为 devDependency 用 `workspace:*` 在本仓开发。`react`、`react-dom` 为 peerDependency，范围 `>=16.9 <20`（异步 `act` 自 16.9 起才有，测试套件无法在 16.8 上运行；库代码本身只用 16.8 的 API，但未经测试的版本不声明支持）。
 - 版本策略：沿用 lockstep。react 与 protocol、js 三个包始终同版本号，一起发布。发布后的 peer 范围写成 `@sunbay/checkout-sdk-js: ^<version>`（0.x 阶段按 `~` 还是 `^` 由实现时按 semver 对 0.x 的语义确认，见 §11）。
 - 不使用高版本 React API：`useId`、`useSyncExternalStore`、`use`、`useEffectEvent`、`useTransition` 一律不用。订阅用 `useState` + `useEffect` + `useRef`。
 - 不依赖 `prop-types`。类型由 TypeScript 保证。
@@ -87,7 +87,7 @@ const { checkout, status, error } = useCheckout();
 ```
 
 - `checkout`: `CheckoutInstance | null`。`null` 表示尚未就绪。需要底层能力（`getSession`、`refresh`、`getPaymentStatus`、`on`）的商户直接用它。
-- `status`: `'loading' | 'ready' | 'error' | 'destroyed'`。
+- `status`: `'loading' | 'ready' | 'error'`（不含 `'destroyed'`：Provider 卸载后不再有可观察的状态，首次发布前已移除）。
 - `error`: `CheckoutError | null`。
 - Provider 之外调用 `useCheckout` 抛出清晰的英文错误信息（和 Stripe 行为一致）。
 
@@ -235,7 +235,7 @@ sdk/web/react/
 
 ## 11. 留给实现者的决定
 
-- 0.x 阶段 peer 范围写 `^` 还是 `~`，以及 pnpm pack 对 peer 里 `workspace:` 的替换结果，用 dry-run 验证后定。
+- 已验证（`pnpm release 0.0.0-dryrun.1 --dry-run`）：`pnpm pack` 把 peer 里的 `workspace:^` 替换为 `^<version>`（0.4.0 时为 `^0.4.0`，dry-run 时为 `^0.0.0-dryrun.1`），沿用 `^`。devDependencies 里的 `workspace:*` 也被替换为精确版本，tarball 中不残留 `workspace:`。
 - Element 选项里“创建后不可变”的字段清单，实现时逐字段核对 js 源码。
 - `paymentMethods` 变化时的处理（只警告还是重建实例），实现时按 js 实际约束选择，并写进文档和测试。
 - 覆盖率工具细节（v8 或 istanbul）。
@@ -258,7 +258,7 @@ sdk/web/react/
 
 `js` 依赖形态：`peerDependency`（Stripe 方式，用户确认）。理由：商户项目里只有一份 js SDK，类型一致，商户同时直接调用 `createCheckout` 时不会出现双实例。代价是商户要多安装一个包。
 
-React 版本范围：`>=16.8 <20`，对齐 Stripe，由版本矩阵测试支撑。
+React 版本范围：`>=16.9 <20`，由版本矩阵测试支撑（16.14、17、18、19）。收窄原因：异步 `act` 自 16.9 起才有，测试套件无法在 16.8 上运行；库代码本身只用 16.8 的 API，但未经测试的版本不声明支持。
 
 Strict Mode 的处理位置：js 层补取消能力（`signal` + 统一取消码），React 层只在 cleanup 中使用它（用户确认）。备选是只在 React 层用推迟销毁加 Promise 缓存，但它绕开了 js 层本身的缺口，且 Vue、Angular、原生商户仍会遇到同样问题，所以不选。
 

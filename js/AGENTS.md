@@ -3,9 +3,13 @@
 Merchant-facing browser JS SDK. Read the repo-root `checkout-sdk-web/AGENTS.md`
 before starting.
 
-> **React impact:** any change to `js/` or `protocol/` must be assessed for the React
-> package in `react/` before finishing. The full rule is in the repo-root `AGENTS.md`
-> "JS ↔ React sync" section (added in a later task).
+> **React impact checklist (mandatory).** Any change to `js/` or `protocol/` must be assessed for
+> `react/` before finishing. Full rule: repo-root `AGENTS.md` §7 "JS ↔ React sync".
+> - [ ] Does it touch a trigger (option / method / event / type / error code, behavior semantics,
+>   protocol, exported types, build or peer ranges)? If yes, sync `react/` and `react/docs/api.md`.
+> - [ ] Run `pnpm run build && pnpm run type-check && pnpm run test` from the repo root (react included).
+> - [ ] Run `pnpm --filter @sunbay/checkout-sdk-react run test:matrix` if react code changed.
+> - [ ] Commit body has `React impact: updated | none (<reason>)`.
 
 ---
 

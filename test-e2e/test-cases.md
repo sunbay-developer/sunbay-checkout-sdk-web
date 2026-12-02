@@ -501,6 +501,59 @@ Session 1: new card + "Save this card" -> `succeeded`. Session 2 (same customer)
 and selected by default (`•••• <last4>`), `change` reports `cardSource: 'saved'`, no event carries
 `sc_` / `cas_` values, and `confirm()` -> `succeeded`.
 
+## 8b. C11 React SDK (`@sunbay/checkout-sdk-react`)
+
+Spec: `docs/specs/2026-11-30-react-sdk-design.md` §8. The merchant page is a React 18 app
+(`harness/react.html` + `harness/react-app.tsx`, bundled to `/harness/react.mjs` when the test
+backend starts) built only from the React package: `CheckoutProvider`, the Element components,
+`useCheckoutEvent` and `useConfirm`. Query string: `layout=card|split|address|express|all`,
+`strict=1` wraps the tree in `React.StrictMode`. The page creates its session through
+`/api/create-session` (billing collection off; shipping on for `address`/`all`) and exposes
+`window.__sunbayReactHarness` (`ready`, `status`, `events`, `confirm()`, `setAppearance()`,
+`unmount()`). Element containers: `#r-card`, `#r-num`, `#r-exp`, `#r-cvc`, `#r-bill`, `#r-ship`,
+`#r-express`. Spec file: `tests/c11-react.spec.ts`.
+
+### C11-01 card element mounts and becomes ready (P0)
+`layout=card`: Provider `ready`, `onReady` (elementReady) fires for `#r-card`, exactly one iframe in
+it with a visible input, no `loadError` / `error`.
+
+### C11-02 split fields mount (P1)
+`layout=split`: elementReady for number / expiry / CVC, one iframe each with a visible input.
+
+### C11-03 address element mounts per mode (P1)
+`layout=address`: billing and shipping `AddressElement`s are both ready, one iframe each, and their
+iframe `src` differ (one hosted page per mode).
+
+### C11-04 expressCheckout mounts (P1)
+`layout=express`: elementReady and one iframe. Apple Pay / Google Pay are normally unavailable in
+headless Chromium, so the case only checks that any reported `expressAvailabilityChange` payload
+has boolean `applePay` / `googlePay`; it does not require a wallet to be available.
+
+### C11-05 appearance change updates iframes without remount (P1)
+`layout=card`, then `setAppearance({ colorScheme: 'dark' })` (new Provider `options.appearance`):
+the frame's `<html>` gets `dark`, the same iframe node (marker attribute) with the same `src` is still there, and no
+second elementReady fires.
+
+### C11-06 useConfirm succeeds with the Dev test card (P0)
+`layout=split`, the Dev test card typed into the hosted iframes, `useConfirm().confirm()` resolves
+`succeeded` (a `pending` result must be followed by a terminal `paymentResult`), and the merchant
+context PCI scan (C11-07) passes.
+
+### C11-07 PCI: no card value in the merchant page DOM or messages (P0)
+After card entry (and again after a confirm attempt): the merchant page has no input values, and the
+page HTML, the harness state (events, status, error), every `message` the window received and the
+top-frame network requests contain no PAN (or 8-digit chunk), CVV or expiry string.
+
+The scan has a self-check (needs no session): it injects the test PAN into the DOM and a
+`postMessage`, asserts the scan reports both, removes them, and asserts the real scan is clean.
+The CVV check only matches a quoted value or a `cvv|cvc|securityCode` key next to it.
+
+### C11-08 Strict Mode renders exactly one main iframe and no leaks (P0)
+`layout=card&strict=1`: sampled for ~1.5 s, there is exactly one hidden main iframe
+(`/embed/sdk/main`, appended to `body` by the SDK) and exactly one card iframe in `#r-card`, two
+iframes in total; unmounting the React root removes every iframe, without `error` /
+`loadError`.
+
 ## 9. Coverage map (case -> SDK capability)
 
 | SDK capability | Cases |
@@ -526,3 +579,4 @@ and selected by default (`•••• <last4>`), `change` reports `cardSource: 
 | unmount / remount | C7-08 |
 | locale runtime switch | C7-09 |
 | Multiple instances / isolation | C7-10 |
+| React package: Provider, Elements, useConfirm, Strict Mode, PCI | C11-01–C11-08 |

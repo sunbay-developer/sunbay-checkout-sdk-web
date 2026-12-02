@@ -223,6 +223,13 @@ export async function createCheckout(opts: CreateCheckoutOptions): Promise<Check
             throw err as CheckoutError;
         }
 
+        // The abort may have fired in the same tick the response won the race: do not hand out an
+        // instance that is already torn down.
+        if (signal?.aborted) {
+            destroyOnce();
+            throw makeError(ErrorCode.CANCELLED, CANCEL_MESSAGE);
+        }
+
         return new CheckoutInstance({
             checkoutId,
             runtimeId: hello.runtimeId,

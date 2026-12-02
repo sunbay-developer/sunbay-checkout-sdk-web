@@ -68,8 +68,8 @@ export interface CheckoutElementOptions {
      * Handle destruction callback (injected by CheckoutInstance). Called with this elementId when
      * `destroy()` successfully destroys the handle, so the instance removes itself from the
      * mutual-exclusion registry (elements Map), thereby allowing a mutually-exclusive Element of the
-     * same kind to be recreated after destruction (e.g. switching expressCheckout's
-     * buttonType/buttonHeight requires recreating the iframe). Not called by `unmount()` (which
+     * same kind to be recreated after destruction (e.g. changing a `card` Element's
+     * `cardOnFile` option requires recreating it). Not called by `unmount()` (which
      * keeps the handle, still occupies the slot, and can remount).
      */
     onDestroy?: (elementId: string) => void;

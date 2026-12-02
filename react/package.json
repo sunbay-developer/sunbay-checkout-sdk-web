@@ -1,0 +1,70 @@
+{
+    "name": "@sunbay/checkout-sdk-react",
+    "version": "0.4.0",
+    "description": "React bindings for the Sunbay Checkout Web SDK.",
+    "type": "module",
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.mjs",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.cjs"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "sideEffects": false,
+    "publishConfig": {
+        "access": "public"
+    },
+    "scripts": {
+        "build": "tsup && node scripts/check-dist.mjs && node scripts/check-env-replace.mjs",
+        "test": "vitest run",
+        "type-check": "tsc --noEmit",
+        "test:matrix": "bash scripts/test-matrix.sh && node scripts/check-types-matrix.mjs",
+        "test:coverage": "vitest run --coverage",
+        "test:types-matrix": "node scripts/check-types-matrix.mjs"
+    },
+    "peerDependencies": {
+        "@sunbay/checkout-sdk-js": "workspace:^",
+        "react": ">=16.9.0 <20.0.0",
+        "react-dom": ">=16.9.0 <20.0.0"
+    },
+    "devDependencies": {
+        "@sunbay/checkout-sdk-js": "workspace:*",
+        "@sunbay/checkout-sdk-protocol": "workspace:*",
+        "@testing-library/dom": "^10.4.0",
+        "@testing-library/react": "^16.3.0",
+        "@testing-library/react-12": "npm:@testing-library/react@12",
+        "@types/react": "^18.3.12",
+        "@types/react-16": "npm:@types/react@16.9.56",
+        "@types/react-17": "npm:@types/react@17.0.0",
+        "@types/react-18": "npm:@types/react@18",
+        "@types/react-19": "npm:@types/react@19",
+        "@types/react-dom": "^18.3.1",
+        "@types/react-dom-16": "npm:@types/react-dom@16.9.25",
+        "@types/react-dom-17": "npm:@types/react-dom@17.0.0",
+        "@types/react-dom-18": "npm:@types/react-dom@18",
+        "@types/react-dom-19": "npm:@types/react-dom@19",
+        "@vitest/coverage-v8": "^3.0.5",
+        "esbuild": "^0.25.0",
+        "jsdom": "^29.1.1",
+        "react": "^18.3.1",
+        "react-16": "npm:react@16.14.0",
+        "react-17": "npm:react@17",
+        "react-18": "npm:react@18.3.1",
+        "react-19": "npm:react@19",
+        "react-dom": "^18.3.1",
+        "react-dom-16": "npm:react-dom@16.14.0",
+        "react-dom-17": "npm:react-dom@17",
+        "react-dom-18": "npm:react-dom@18.3.1",
+        "react-dom-19": "npm:react-dom@19",
+        "rollup": "^4.0.0",
+        "tsup": "^8.3.5",
+        "typescript": "^5.6.3",
+        "vitest": "^3.0.5"
+    }
+}

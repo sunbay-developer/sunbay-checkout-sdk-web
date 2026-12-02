@@ -10,7 +10,7 @@ in full before starting any task, and follow it strictly.**
 > `checkout` repo. The Checkout capability map is `meta/wiki/capabilities/checkout.md` (from the workspace root).
 > **Native SDKs are not in this repo**: they live in sibling repositories
 > (`../checkout-sdk-ios`, `../checkout-sdk-android` which is still empty; the iOS demo app is in `../../web/checkout/showcase/sdk-for-ios`), each as its own repository.
-> This repo covers Web only (protocol + js [+ react]).
+> This repo covers Web only (protocol + js + react).
 
 ---
 
@@ -23,12 +23,14 @@ This repository is itself a **pnpm workspace** (workspace root = repo root:
 checkout-sdk-web/
 ├── protocol/   → @sunbay/checkout-sdk-protocol   # SDK ↔ hosted-runtime protocol contract (single source of truth)
 ├── js/         → @sunbay/checkout-sdk-js          # Merchant-facing browser JS SDK (createCheckout entry point)
-├── react/      → @sunbay/checkout-sdk-react       # Browser React SDK (planned, placeholder)
+├── react/      → @sunbay/checkout-sdk-react       # React bindings (provider, hooks, Element components)
 └── docs/       → plans / specs
 ```
 
-- `react/` currently contains only `.gitkeep`, is **not implemented**, and is
-  **not** part of the workspace; do not invent its contents in docs or code.
+- `react/` is implemented and is a workspace member (`pnpm-workspace.yaml`). It has a
+  `peerDependency` on `@sunbay/checkout-sdk-js` (`workspace:^`, replaced by `^<version>` at pack time)
+  and is versioned in lockstep with the other two packages. See `react/AGENTS.md`.
+- `test-e2e/` is a fourth workspace member (private, not published).
 - Default branch is `main`.
 
 ---
@@ -85,23 +87,27 @@ This repo uses **pnpm** (9+ recommended). Run all commands from the **repo root*
 pnpm install                 # install deps; generates pnpm-lock.yaml, symlinks protocol into js
 
 # Aggregate scripts (root package.json)
-pnpm run build               # build protocol first, then js (order matters)
-pnpm run type-check          # type-check each package recursively
-pnpm run test                # test each package recursively
+pnpm run build               # build protocol, then js, then react (order matters)
+pnpm run type-check          # type-check protocol, js and react
+pnpm run test                # test protocol, js and react
 
 # Per-package filters
 pnpm --filter @sunbay/checkout-sdk-protocol run build
 pnpm --filter @sunbay/checkout-sdk-js run type-check
 pnpm --filter @sunbay/checkout-sdk-js run test
 pnpm --filter @sunbay/checkout-sdk-js run build
+pnpm --filter @sunbay/checkout-sdk-react run build          # tsup + scripts/check-dist.mjs
+pnpm --filter @sunbay/checkout-sdk-react run test
+pnpm --filter @sunbay/checkout-sdk-react run test:matrix    # React 16.14 / 17 / 18 / 19
+pnpm --filter @sunbay/checkout-sdk-react run test:coverage
 ```
 
 - **Local integration**: `js` depends on
   `@sunbay/checkout-sdk-protocol: "workspace:*"`, always pointing to the local
   `protocol`. Change the protocol → `build protocol` → js picks it up
   immediately, **no npm publish, no npm link**.
-- **Build order**: `js` type-check/build depends on protocol's `dist` (types and
-  artifacts). CI/scripts must build protocol first.
+- **Build order**: `js` depends on protocol's `dist`, and `react` depends on both `dist`
+  folders (types and artifacts). CI/scripts must build protocol, then js, then react.
 - **Long-running processes** (watch / dev) are started manually by the user; the
   agent must not start them in the background. **Exception: real e2e runs.** Before running
   `test-e2e`, the agent checks whether the hosted runtime is up on `:3000`
@@ -114,30 +120,33 @@ pnpm --filter @sunbay/checkout-sdk-js run build
 
 ## 4. Publishing / versioning (semver + PROTOCOL_MAJOR)
 
-- The two packages `@sunbay/checkout-sdk-protocol` / `@sunbay/checkout-sdk-js`
-  publish to the official registry (`https://registry.npmjs.org`), both with
-  `publishConfig.access = public`. Published history: 0.0.1 (protocol) → **0.0.2
-  (both, lockstep)**.
-- **Lockstep versioning (mandatory)**: the two packages **always share the same
-  version number**. When either package is released, both are bumped to the same
+- The three packages `@sunbay/checkout-sdk-protocol` / `@sunbay/checkout-sdk-js` /
+  `@sunbay/checkout-sdk-react` publish to the official registry
+  (`https://registry.npmjs.org`), all with `publishConfig.access = public`.
+- **Lockstep versioning (mandatory)**: the three packages **always share the same
+  version number**. When any package is released, all three are bumped to the same
   version and published together (a package with no changes still gets bumped
-  along). Benefit: you only have to remember one version, `js@x ⇄ protocol@x` is
-  obvious at a glance, and js's `dependencies` always pins the same-version
-  protocol.
+  along). Benefit: you only have to remember one version, `react@x ⇄ js@x ⇄
+  protocol@x` is obvious at a glance. js's `dependencies` pins the same-version
+  protocol, and react's `peerDependencies` range for js becomes `^<version>`.
 - **One-command release (fixed script)**: `pnpm release <version>` (=
-  `bash scripts/release.sh`). The script automatically: bumps both package
-  versions → build → type-check + test gate → publish. Protocol first, then js.
+  `bash scripts/release.sh`). The script automatically: bumps all three package
+  versions → build (protocol → js → react) → type-check + test gate → **phase 1:**
+  `pnpm pack` and check every tarball (no `workspace:` left, js depends on the same-version protocol,
+  react's js peer is `^<version>`) → **phase 2:** publish, in the order protocol → js → react. A failed
+  check stops the release before anything is published.
   Dry-run: `pnpm release <version> --dry-run` (build + pack validation only, no
   actual publish; it temporarily edits the package.json versions, then restore
-  them afterward with `git checkout protocol/package.json js/package.json`).
+  them afterward with `git checkout protocol/package.json js/package.json react/package.json`).
   Optional `--tag <name>` (any order with `--dry-run`, after the version) passes
   `--tag <name>` to `npm publish`; omitted = default `latest`. Recommended
   two-step rollout: publish with `--tag next`, then after the hosted runtime is
   deployed promote with `npm dist-tag add <pkg>@<version> latest --registry
-  https://registry.npmjs.org` (for both packages). Dry-run prints the exact
+  https://registry.npmjs.org` (for all three packages). Dry-run prints the exact
   token-less publish command.
-  Manual follow-up after release: git commit the version changes in both packages
-  and push; in the `checkout` repo bump the dependency to `^<version>` +
+  Manual follow-up after release: git commit the version changes in all three packages
+  and push; tell merchants who use React to upgrade `@sunbay/checkout-sdk-react` and
+  `@sunbay/checkout-sdk-js` together (react's js peer range is `^<version>`); in the `checkout` repo bump the dependency to `^<version>` +
   `npm install` to lock the lockfile.
 - **Correct publishing procedure (the script wraps this; when publishing by hand
   you must follow it exactly, otherwise it will fail)**:
@@ -152,6 +161,7 @@ pnpm --filter @sunbay/checkout-sdk-js run build
     automatically replaces `workspace:*` with the actual published version and
     produces a tarball; then publish that tarball with explicit arguments:
     `npm publish <tgz> --registry https://registry.npmjs.org --//registry.npmjs.org/:_authToken="$SUNBAY_NPM_TOKEN" --access public`.
+    The same applies to react: its js peer `workspace:^` is replaced by `^<version>` by `pnpm pack`.
     (The protocol may take a few minutes to appear in `npm view` due to index
     propagation delay; this is normal.)
 - **semver discipline**:
@@ -159,8 +169,14 @@ pnpm --filter @sunbay/checkout-sdk-js run build
     fields, commands, events, or error-code semantics) → **bump major** and bump
     `PROTOCOL_MAJOR` in sync; the runtime handshake rejects incompatible peers.
   - Backward-compatible additions → minor; fixes/docs → patch.
-  - During the early 0.0.x phase, a lockstep patch bump is enough; runtime
-    compatibility is ultimately decided by the handshake `PROTOCOL_MAJOR`.
+  - Backward-compatible additions bump the minor, even before 1.0. The next release after
+    the `feature/react-sdk` branch must be at least **0.5.0**: it adds js `signal`,
+    `CANCELLED`, the unmount behavior change and the new react package. Runtime compatibility
+    is ultimately decided by the handshake `PROTOCOL_MAJOR`.
+  - `scripts/release.sh` refuses a target version that is not greater than the latest
+    published `protocol` or `js` version (checked with `npm view` against the official
+    registry; an unpublished `react` is fine). `--skip-version-check` skips only that
+    network check (for offline dry runs); never use it for a real release.
 - **Publishing token**: environment variable `SUNBAY_NPM_TOKEN` (granular token,
   Read and write + Bypass 2FA). **Never print, commit, or write the token value
   into the repo/logs.** The script passes it via the command-line
@@ -219,6 +235,74 @@ loop.
 |---|---|
 | Protocol contract (source of truth) | `protocol/AGENTS.md` |
 | Browser JS SDK | `js/AGENTS.md` |
-| React SDK (placeholder) | `react/AGENTS.md` |
+| React SDK | `react/AGENTS.md` |
+| JS ↔ React sync rule | this file, §7 |
+| React API reference | `react/docs/api.md` |
 | Execution plan / spec | `docs/sdk-workspace-publish-plan.md` |
   
+
+---
+
+## 7. JS ↔ React sync (mandatory)
+
+**Any change to `js/` or `protocol/` must first be assessed for its impact on `react/`. The
+change must either sync `react/` in the same task or record explicitly why there is no impact.**
+
+### Triggers (any one means there is impact and `react/` must be handled)
+
+1. Adding, removing or renaming a `createCheckout` option, a method, event, `ElementType`,
+   `ElementOptions` field, `ErrorCode` or `WARNING_CODES` entry of `CheckoutInstance` /
+   `CheckoutElement`.
+2. Changing any behavior semantics: the `confirm` resolve / reject / `pending` rules, mutual
+   exclusion rules, which fields can be updated at runtime (`update` / `updateCheckout`), event
+   payloads, destroy and idempotency semantics, the `mount` timeout.
+3. A protocol change: `PROTOCOL_MAJOR`, commands, events, Element types.
+4. A change in the exports of public types.
+5. A build or publishing change: versions, peer ranges, `scripts/release.sh`.
+
+### Sync actions
+
+- Update the components, hooks, types and re-exports in `react/`.
+- Update the js-to-react capability table in `react/docs/api.md`.
+- Add or change react tests, especially the parity tests and the export-surface test.
+- Decide whether an e2e harness case is needed.
+- Update `react/README.md`, `react/docs/api.md` and the `CHANGELOG`.
+- For a breaking change, also assess react's semver and release it in the lockstep release.
+- State `React impact: updated | none (<reason>)` in the commit body (or the PR description).
+
+### Required before finishing
+
+```bash
+pnpm run build && pnpm run type-check && pnpm run test        # includes react
+pnpm --filter @sunbay/checkout-sdk-react run test:matrix       # when react code, peer ranges or test utilities change
+```
+
+A failing parity test or export-surface test must not be merged.
+
+### Mechanical guards that exist today
+
+- Type-level exhaustiveness in `react/src/internal/parity.ts`: records keyed by js `ElementType`
+  and event names fail `tsc` when js adds a member that react has not classified.
+- The export-surface test `react/test/exports.test.ts`: fails when the public exports of
+  `@sunbay/checkout-sdk-react` change unnoticed.
+- The parity tests (`react/test/parity.test.tsx`) check react against the js capability set.
+- `UPDATABLE_OPTION_KEYS` (`react/src/elements/updatableOptions.ts`) mirrors the `updateElement`
+  whitelist of the hosted runtime (`src/sdk-runtime/Orchestrator.ts` in checkout-hosted).
+- `react/scripts/check-dist.mjs` (runs at the end of the react build) validates the built output.
+- Options drift guard: `CREATE_OPTION_KINDS` in `react/src/internal/parity.ts` classifies every
+  key of js `CreateCheckoutOptions` (identity / updatable / creationOnly / internal). A new js
+  option fails `react` `tsc` until classified, and the Provider derives its identity and update
+  key lists from this table.
+- Entry re-export guard: `react/test/entry-parity.test.ts` fails when the js entry exports a name
+  (value or type) that the react entry neither re-exports nor lists in its explicit exclusion
+  list (`TransportFactory`, `InstanceTransport`, `ElementTransport`, `CheckoutInstanceOptions`,
+  `CheckoutElementOptions`, `createCheckout`, `version`).
+- `react/scripts/check-env-replace.mjs` (build) proves bundlers can drop the dev-only warnings,
+  and `react/scripts/check-types-matrix.mjs` (`test:types-matrix`, part of `test:matrix`)
+  compiles the built `.d.ts` against `@types/react` 16 to 19.
+
+### Reverse rule (hosted runtime)
+
+If the hosted runtime changes which Elements or option keys `updateElement` supports, update
+`UPDATABLE_OPTION_KEYS` in the same change set (or open the follow-up in this repo before the
+runtime is deployed), and update the "Updatable options" section of `react/docs/api.md`.
