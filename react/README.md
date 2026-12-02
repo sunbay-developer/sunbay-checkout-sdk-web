@@ -1,0 +1,159 @@
+# @sunbay/checkout-sdk-react
+
+React bindings for the Sunbay Checkout Web SDK. Payment fields render inside Sunbay-hosted
+iframes, so card data never touches your page (PCI scope stays out of your integration). This
+package wraps [`@sunbay/checkout-sdk-js`](../js/README.md) in a provider, Element components and
+hooks.
+
+## Install
+
+```bash
+npm i @sunbay/checkout-sdk-react @sunbay/checkout-sdk-js react react-dom
+```
+
+- `react` and `react-dom`: `>=16.9.0 <20.0.0` (tested on 16.14, 17, 18 and 19).
+- `@sunbay/checkout-sdk-js` is a peer dependency. Install it next to this package. The js package
+  brings `@sunbay/checkout-sdk-protocol` with it.
+- This package, the js package and the protocol package share one lockstep version number. Keep
+  them on the same version.
+- The bundle starts with `"use client"` and uses the classic JSX runtime, so it works with every
+  supported React version without extra compiler settings.
+
+## 5-minute example
+
+1. **Server:** create the checkout session with `sessionType: 'embedded'` using your API key, and
+   return `sessionId` and `checkoutClientSecret` to the browser over an authenticated HTTPS
+   response. Never put the secret in a URL or in logs.
+2. **Client:** wrap your payment UI in `CheckoutProvider`, render a card Element, and confirm with
+   `useConfirm`.
+
+```tsx
+import { CardElement, CheckoutProvider, useConfirm } from '@sunbay/checkout-sdk-react';
+import type { CheckoutError } from '@sunbay/checkout-sdk-react';
+
+function PayButton() {
+    const { confirm, isConfirming } = useConfirm();
+
+    async function onPay() {
+        try {
+            const outcome = await confirm();
+            if (outcome.status === 'succeeded') {
+                // Show the success page.
+            } else if (outcome.status === 'pending') {
+                showProcessing();
+            }
+        } catch (e) {
+            showError(e as CheckoutError);
+        }
+    }
+
+    return (
+        <button type="button" disabled={isConfirming} onClick={onPay}>
+            Pay
+        </button>
+    );
+}
+
+export function CheckoutPage(props: { sessionId: string; checkoutClientSecret: string }) {
+    return (
+        <CheckoutProvider
+            options={{
+                sessionId: props.sessionId,
+                checkoutClientSecret: props.checkoutClientSecret,
+                env: 'test',
+            }}
+            onError={(e) => console.error(e.code)}
+        >
+            <CardElement onChange={(e) => console.log(e)} onLoadError={(e) => console.error(e.code)} />
+            <PayButton />
+        </CheckoutProvider>
+    );
+}
+```
+
+Split fields instead of the combined `CardElement`:
+
+```tsx
+<>
+    <CardNumberElement />
+    <CardExpiryElement />
+    <CardCvcElement />
+</>
+```
+
+### `pending` is an outcome, not an error
+
+`confirm()` resolves with `outcome.status` of `succeeded`, `failed`, `canceled` or `pending`.
+`pending` means the SDK could not learn the final state in time (for example a network failure
+after submit). The buyer may already have paid, so do not let them pay again. Show a "processing"
+state and rely on the `paymentResult` event or your backend's session query for the final result.
+`useConfirm().outcome` also holds `pending`, and `error` stays `null` for it.
+
+### Cancellation and Strict Mode
+
+`CheckoutProvider` aborts an in-flight `createCheckout` through the js `signal` option when it
+unmounts or when the identity options change. React 18 Strict Mode runs effects twice in
+development, so the first creation is cancelled (`CANCELLED`) and silently replaced. `onError`
+never receives `CANCELLED`, and no iframe is left behind.
+
+## Express wallets (Apple Pay / Google Pay)
+
+A wallet button click has no Promise, so listen to both `paymentResult` and `error`. Some
+failures emit both events with the same `operationId`, so de-duplicate by `operationId` (the
+same semantics as the [js README](../js/README.md#express-wallets)).
+
+```tsx
+function ExpressWallets() {
+    const seen = useRef(new Set<string>());
+
+    useCheckoutEvent('paymentResult', (e) => {
+        if (seen.current.has(e.operationId)) return;
+        seen.current.add(e.operationId);
+        showOutcome(e.outcome);
+    });
+    useCheckoutEvent('error', (e) => {
+        if (e.operationId && seen.current.has(e.operationId)) return; // already handled
+        reportError(e.error, e.method, e.stage);
+    });
+
+    return (
+        <ExpressCheckoutElement
+            options={{ buttonHeight: 44, paymentMethods: { applePay: true, googlePay: true } }}
+            onAvailabilityChange={(w) => console.log(w)}
+        />
+    );
+}
+```
+
+Render `ExpressWallets` inside `CheckoutProvider`. `useCheckoutEvent` always calls the latest
+handler, and changing the handler does not resubscribe.
+
+## Next.js (App Router)
+
+The package bundle already starts with `"use client"`, so you can import it from a Server
+Component file and render the components directly. Hooks and event handlers still need a Client
+Component of your own (add `"use client"` to that file). Create the session in a Server Component
+or Route Handler, and pass `sessionId` and `checkoutClientSecret` to the client component as props.
+
+## Stripe concept mapping
+
+| Stripe (`@stripe/react-stripe-js`) | This package |
+| --- | --- |
+| `Elements` (with `stripe` and `clientSecret`) | `CheckoutProvider` (with `options`) |
+| `useStripe()` / `useElements()` | `useCheckout()` returns `{ checkout, status, error }` |
+| `stripe.confirmPayment(...)` | `useConfirm().confirm()` or `checkout.confirm()` |
+| `CardElement` | `CardElement` |
+| `CardNumberElement`, `CardExpiryElement`, `CardCvcElement` | Same names |
+| `AddressElement` | `AddressElement` (`options.mode` is required) |
+| `ExpressCheckoutElement` | `ExpressCheckoutElement` |
+| `onReady`, `onChange`, `onFocus`, `onBlur`, `onLoadError` | Same prop names on every Element |
+| `elements.getElement(...)` | `ref` on the Element component (a `CheckoutElement`) |
+
+Differences: you do not fetch card data or tokens (card data never reaches your page), the
+session is created on your server with an `embedded` session type, and `confirm()` can resolve
+with `pending`.
+
+## More
+
+Every export, the js to react capability table, updatable options and error mapping are in
+[docs/api.md](./docs/api.md).
