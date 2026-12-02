@@ -13,7 +13,7 @@ import {
     ELEMENT_COMPONENTS,
     ExpressCheckoutElement,
 } from '../src/elements';
-import { IMMUTABLE_OPTION_KEYS } from '../src/elements/immutableOptions';
+import { UPDATABLE_OPTION_KEYS } from '../src/elements/updatableOptions';
 import { createFakeCheckout } from './support/fakeCheckout';
 import type { FakeCheckout, FakeElement } from './support/fakeCheckout';
 
@@ -95,7 +95,7 @@ describe('Element components', () => {
     );
 
     it('registers each component under its element type', () => {
-        expect(Object.keys(ELEMENT_COMPONENTS).sort()).toEqual(Object.keys(IMMUTABLE_OPTION_KEYS).sort());
+        expect(Object.keys(ELEMENT_COMPONENTS).sort()).toEqual(Object.keys(UPDATABLE_OPTION_KEYS).sort());
     });
 
     it('destroys the element on unmount', async () => {
@@ -114,54 +114,111 @@ describe('Element components', () => {
         expect(div.style.width).toBe('120px');
     });
 
-    it('options change of a mutable key calls element.update with the patch', async () => {
-        const view = await renderReady(<CardElement options={{ showPostalCode: true }} />);
+    it('options change of an updatable key calls element.update with the patch', async () => {
+        const view = await renderReady(<ExpressCheckoutElement options={{ buttonHeight: 40 }} />);
         const element = fake.instance.elements[0];
-        view.rerender(tree(<CardElement options={{ showPostalCode: false }} />));
+        view.rerender(tree(<ExpressCheckoutElement options={{ buttonHeight: 48 }} />));
         expect(element.update).toHaveBeenCalledTimes(1);
-        expect(element.update).toHaveBeenCalledWith({ showPostalCode: false });
+        expect(element.update).toHaveBeenCalledWith({ buttonHeight: 48 });
         // An equal inline literal does not trigger another update.
-        view.rerender(tree(<CardElement options={{ showPostalCode: false }} />));
+        view.rerender(tree(<ExpressCheckoutElement options={{ buttonHeight: 48 }} />));
         expect(element.update).toHaveBeenCalledTimes(1);
+        view.rerender(
+            tree(<ExpressCheckoutElement options={{ buttonHeight: 48, layout: { maxColumns: 2 } }} />),
+        );
+        expect(element.update).toHaveBeenCalledTimes(2);
+        expect(element.update).toHaveBeenLastCalledWith({ layout: { maxColumns: 2 } });
+        view.rerender(
+            tree(
+                <ExpressCheckoutElement
+                    options={{ buttonHeight: 48, layout: { maxColumns: 2 }, paymentMethods: { applePay: true } }}
+                />,
+            ),
+        );
+        expect(element.update).toHaveBeenLastCalledWith({ paymentMethods: { applePay: true } });
         expect(fake.instance.create).toHaveBeenCalledTimes(1);
+        expect(element.destroy).not.toHaveBeenCalled();
+    });
+
+    it('removing an updatable key recreates the element instead of keeping the old value', async () => {
+        const view = await renderReady(
+            <ExpressCheckoutElement options={{ buttonHeight: 48, layout: { maxColumns: 2 } }} />,
+        );
+        const first = fake.instance.elements[0];
+        view.rerender(tree(<ExpressCheckoutElement options={{ buttonHeight: 48 }} />));
+        expect(first.destroy).toHaveBeenCalledTimes(1);
+        expect(first.update).not.toHaveBeenCalled();
+        expect(fake.instance.create).toHaveBeenCalledTimes(2);
+        expect(fake.instance.elements[1].options).toEqual({ buttonHeight: 48 });
+        expect(fake.instance.elements[1].mount).toHaveBeenCalledTimes(1);
     });
 
     it('swallows an update failure and warns with the error code only in development', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const view = await renderReady(<CardElement options={{ showPostalCode: true }} />);
+        const view = await renderReady(<ExpressCheckoutElement options={{ buttonHeight: 40 }} />);
         const element = fake.instance.elements[0];
         element.update.mockRejectedValueOnce({ code: 'INVALID_PARAMETER', message: 'secret-ish' });
-        view.rerender(tree(<CardElement options={{ showPostalCode: false }} />));
+        view.rerender(tree(<ExpressCheckoutElement options={{ buttonHeight: 48 }} />));
         await flush();
         expect(warn).toHaveBeenCalledTimes(1);
         expect(String(warn.mock.calls[0][0])).toContain('INVALID_PARAMETER');
         expect(String(warn.mock.calls[0][0])).not.toContain('secret-ish');
     });
 
-    const IMMUTABLE_CASES = (Object.entries(IMMUTABLE_OPTION_KEYS) as [string, readonly string[]][]).flatMap(
-        ([type, keys]) => keys.map((key) => [type, key] as const),
-    );
+    const RECREATE_CASES = [
+        ['card', 'showPostalCode', true, false],
+        ['card', 'cardOnFile', { a: 1 }, { a: 2 }],
+        ['cardNumber', 'appearance', { theme: 'a' }, { theme: 'b' }],
+        ['cardExpiry', 'appearance', { theme: 'a' }, { theme: 'b' }],
+        ['cardCvc', 'appearance', { theme: 'a' }, { theme: 'b' }],
+        ['address', 'style', { v: 1 }, { v: 2 }],
+        ['expressCheckout', 'appearance', { theme: 'a' }, { theme: 'b' }],
+    ] as const;
 
-    it.each(IMMUTABLE_CASES)(
-        'options change of an immutable key destroys and recreates the element (%s.%s)',
-        async (type, key) => {
-            const Component = ELEMENT_COMPONENTS[type as keyof typeof ELEMENT_COMPONENTS] as unknown as (
+    it.each(RECREATE_CASES)(
+        'non-updatable option change recreates the element and never calls update (%s.%s)',
+        async (type, key, before, after) => {
+            const Component = ELEMENT_COMPONENTS[type] as unknown as (
                 p: Record<string, unknown>,
             ) => ReactElement;
             const base = type === 'address' ? { mode: 'billing' } : {};
-            const view = await renderReady(<Component options={{ ...base, [key]: { v: 1 } }} />);
+            const view = await renderReady(<Component options={{ ...base, [key]: before }} />);
             const first = fake.instance.elements[0];
-            // Same serialized value: nothing happens.
-            view.rerender(tree(<Component options={{ ...base, [key]: { v: 1 } }} />));
+            // Equal value: nothing happens.
+            view.rerender(tree(<Component options={{ ...base, [key]: structuredClone(before) }} />));
             expect(fake.instance.create).toHaveBeenCalledTimes(1);
 
-            view.rerender(tree(<Component options={{ ...base, [key]: { v: 2 } }} />));
+            view.rerender(tree(<Component options={{ ...base, [key]: after }} />));
             expect(first.destroy).toHaveBeenCalledTimes(1);
             expect(first.update).not.toHaveBeenCalled();
             expect(fake.instance.create).toHaveBeenCalledTimes(2);
             expect(fake.instance.elements[1].mount).toHaveBeenCalledTimes(1);
+            expect(fake.instance.elements[1].update).not.toHaveBeenCalled();
         },
     );
+
+    it('the fake rejects update with UNSUPPORTED_CAPABILITY for every non-express type', async () => {
+        for (const type of ['card', 'cardNumber', 'cardExpiry', 'cardCvc', 'address'] as const) {
+            const element = fake.instance.create(type, {}) as FakeElement;
+            await expect(element.update({})).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
+        }
+        const express = fake.instance.create('expressCheckout', {}) as FakeElement;
+        await expect(express.update({})).resolves.toBeUndefined();
+    });
+
+    it('swapping the ref nulls the old ref and assigns the element to the new one', async () => {
+        const first = createRef<CheckoutElement>();
+        const second = createRef<CheckoutElement>();
+        const view = await renderReady(<CardElement ref={first} />);
+        const element = fake.instance.elements[0];
+        expect(first.current).toBe(element);
+        view.rerender(tree(<CardElement ref={second} />));
+        expect(first.current).toBeNull();
+        expect(second.current).toBe(element);
+        expect(fake.instance.create).toHaveBeenCalledTimes(1);
+        view.unmount();
+        expect(second.current).toBeNull();
+    });
 
     it('recreates the element when the checkout instance changes', async () => {
         const view = await renderReady(<CardElement />);

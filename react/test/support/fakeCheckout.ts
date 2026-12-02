@@ -95,7 +95,17 @@ function createElement(type: string, options: unknown): FakeElement {
         ),
         unmount: vi.fn(() => Promise.resolve()),
         destroy: vi.fn(),
-        update: vi.fn(() => Promise.resolve()),
+        // Mirrors the hosted runtime: `updateElement` is accepted only for expressCheckout.
+        update: vi.fn(() =>
+            type === 'expressCheckout'
+                ? Promise.resolve()
+                : Promise.reject({
+                      code: 'UNSUPPORTED_CAPABILITY',
+                      category: 'runtime',
+                      message: 'update is not supported for this element type',
+                      errorId: 'fake-error-id',
+                  }),
+        ),
         on: vi.fn((event: string, handler: Handler) => {
             if (!handlers.has(event)) {
                 handlers.set(event, new Set());

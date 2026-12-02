@@ -1,4 +1,4 @@
-import { forwardRef, useContext, useEffect, useRef } from 'react';
+import { forwardRef, useContext, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ForwardedRef } from 'react';
 import { ErrorCode } from '@sunbay/checkout-sdk-js';
 import type {
@@ -14,13 +14,21 @@ import type {
 } from '@sunbay/checkout-sdk-js';
 import { CheckoutContext } from '../context';
 import { structuralEqual } from '../internal/structuralEqual';
-import { IMMUTABLE_OPTION_KEYS } from './immutableOptions';
+import { UPDATABLE_OPTION_KEYS } from './updatableOptions';
 
 declare const process: { env?: { NODE_ENV?: string } } | undefined;
 
 /**
- * Props shared by every Element component. Field-level `ready` is not exposed in v1:
- * `onReady` is bound to `elementReady` (the iframe is loaded).
+ * Props shared by every Element component.
+ *
+ * - `onReady` is bound to `elementReady` (the iframe is loaded). Field-level `ready` is not
+ *   exposed in v1, so the parameter type is `ElementReadyEvent`.
+ * - Option changes: only `expressCheckout` accepts live updates, for `paymentMethods`, `layout`
+ *   and `buttonHeight`; they are sent through `element.update`. Any other option change, and the
+ *   removal of one of those three keys, destroys and recreates the Element (typed input in a card
+ *   field is lost).
+ * - A failed `element.update` does not throw and does not call `onLoadError`. In development it
+ *   logs a console warning with the error code only; in production it is silent.
  */
 export interface ElementProps<T> {
     options?: T;
@@ -55,12 +63,17 @@ function assignRef<T>(ref: ForwardedRef<T>, value: T | null): void {
     }
 }
 
-function serialize(options: Record<string, unknown> | undefined, keys: readonly string[]): string {
-    return JSON.stringify(keys.map((k) => options?.[k] ?? null));
+/** Serialize every option except the updatable keys; a change forces a recreate. */
+function recreateKeyOf(options: Record<string, unknown> | undefined, updatable: readonly string[]): string {
+    const entries = Object.keys(options ?? {})
+        .filter((k) => !updatable.includes(k) && options?.[k] !== undefined)
+        .sort()
+        .map((k) => [k, options?.[k]]);
+    return JSON.stringify(entries);
 }
 
 export function createElementComponent(type: ElementType, displayName: string) {
-    const immutable = IMMUTABLE_OPTION_KEYS[type];
+    const updatable = UPDATABLE_OPTION_KEYS[type];
 
     const Component = forwardRef<CheckoutElement, AnyProps>(function ElementComponent(props, ref) {
         const ctx = useContext(CheckoutContext);
@@ -72,7 +85,10 @@ export function createElementComponent(type: ElementType, displayName: string) {
         refRef.current = ref;
         const appliedRef = useRef<Record<string, unknown>>({});
         const elementRef = useRef<CheckoutElement | null>(null);
-        const recreateKey = serialize(props.options, immutable);
+        const assignedRefRef = useRef<ForwardedRef<CheckoutElement> | null>(null);
+        // Bumped when an updatable key is removed, which `update` cannot express.
+        const [generation, setGeneration] = useState(0);
+        const recreateKey = recreateKeyOf(props.options, updatable);
 
         useEffect(() => {
             const div = divRef.current;
@@ -104,6 +120,7 @@ export function createElementComponent(type: ElementType, displayName: string) {
             }
             appliedRef.current = { ...(propsRef.current.options ?? {}) };
             elementRef.current = element;
+            assignedRefRef.current = refRef.current;
             assignRef(refRef.current, element);
 
             element.on('elementReady', (e) => propsRef.current.onReady?.(e));
@@ -128,12 +145,24 @@ export function createElementComponent(type: ElementType, displayName: string) {
             return () => {
                 cancelled = true;
                 elementRef.current = null;
-                assignRef(refRef.current, null);
+                assignRef(assignedRefRef.current, null);
+                assignedRefRef.current = null;
                 element.destroy();
             };
-        }, [checkout, recreateKey]);
+        }, [checkout, recreateKey, generation]);
 
-        // Mutable option changes: send only the changed keys.
+        // A different `ref` between renders: release the old one and hand the element to the new one.
+        useEffect(() => {
+            const assigned = assignedRefRef.current;
+            if (!assigned || assigned === ref) {
+                return;
+            }
+            assignRef(assigned, null);
+            assignRef(ref, elementRef.current);
+            assignedRefRef.current = ref;
+        }, [ref]);
+
+        // Updatable option changes: send only the changed keys.
         useEffect(() => {
             const element = elementRef.current;
             if (!element) {
@@ -143,23 +172,27 @@ export function createElementComponent(type: ElementType, displayName: string) {
             const applied = appliedRef.current;
             const patch: Record<string, unknown> = {};
             let changed = false;
-            const keys = new Set([...Object.keys(applied), ...Object.keys(next)]);
-            keys.forEach((k) => {
-                if (immutable.includes(k) || structuralEqual(applied[k], next[k])) {
+            let removed = false;
+            updatable.forEach((k) => {
+                if (structuralEqual(applied[k], next[k])) {
                     return;
                 }
                 changed = true;
-                if (next[k] !== undefined) {
+                if (next[k] === undefined) {
+                    removed = true;
+                } else {
                     patch[k] = next[k];
                 }
             });
             if (!changed) {
                 return;
             }
-            appliedRef.current = { ...next };
-            if (Object.keys(patch).length === 0) {
+            if (removed) {
+                // The runtime merges patches, so a removed key would keep its old value: recreate.
+                setGeneration((g) => g + 1);
                 return;
             }
+            appliedRef.current = { ...next };
             const onFailure = (failure: unknown) => {
                 if (isDevelopment()) {
                     // Only the error code is logged: never option values.
