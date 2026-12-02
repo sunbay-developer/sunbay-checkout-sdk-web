@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from './support/rtl';
 import { useCheckout } from '../src/hooks/useCheckout';
 import { useConfirm } from '../src/hooks/useConfirm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

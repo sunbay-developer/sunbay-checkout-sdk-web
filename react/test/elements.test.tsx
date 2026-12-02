@@ -1,6 +1,6 @@
 import { createRef, StrictMode } from 'react';
 import type { ReactElement } from 'react';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from './support/rtl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CheckoutElement } from '@sunbay/checkout-sdk-js';
 import { CheckoutProvider } from '../src/CheckoutProvider';

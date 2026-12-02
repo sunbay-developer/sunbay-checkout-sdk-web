@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook } from './support/rtl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CheckoutProvider } from '../src/CheckoutProvider';
 import { useCheckout } from '../src/hooks/useCheckout';

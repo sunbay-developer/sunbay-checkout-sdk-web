@@ -1,7 +1,7 @@
-import { StrictMode, version as reactVersion, useContext } from 'react';
+import { StrictMode, useContext } from 'react';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
-import { act, render } from '@testing-library/react';
+import { IS_STRICT_DOUBLE_EFFECT, act, render } from './support/rtl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CheckoutProvider } from '../src/CheckoutProvider';
 import type { CheckoutProviderOptions } from '../src/CheckoutProvider';
@@ -358,7 +358,7 @@ describe('CheckoutProvider', () => {
         }
     });
 
-    it.skipIf(Number(reactVersion.split('.')[0]) < 18)(
+    it.skipIf(!IS_STRICT_DOUBLE_EFFECT)(
         'Strict Mode renders create exactly one live instance and leave no listener behind',
         async () => {
             const first = fake.instance;
