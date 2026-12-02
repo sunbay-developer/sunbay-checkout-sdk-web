@@ -10,3 +10,7 @@
 declare const __SDK_VERSION__: string;
 export const version: string =
     typeof __SDK_VERSION__ !== 'undefined' ? __SDK_VERSION__ : '0.0.0';
+
+export { CheckoutProvider } from './CheckoutProvider';
+export type { CheckoutProviderProps, CheckoutProviderOptions } from './CheckoutProvider';
+export type { CheckoutStatus } from './context';

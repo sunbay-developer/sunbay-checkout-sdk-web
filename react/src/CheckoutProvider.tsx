@@ -1,0 +1,229 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { createCheckout, ErrorCode } from '@sunbay/checkout-sdk-js';
+import type {
+    CheckoutError,
+    CheckoutInstance,
+    CreateCheckoutOptions,
+    WarningEvent,
+} from '@sunbay/checkout-sdk-js';
+import { CheckoutContext } from './context';
+import type { CheckoutContextValue, CheckoutStatus } from './context';
+import { shallowEqual } from './internal/shallowEqual';
+
+declare const process: { env?: { NODE_ENV?: string } } | undefined;
+
+/** Options accepted by the Provider: everything `createCheckout` takes except internals. */
+export type CheckoutProviderOptions = Omit<CreateCheckoutOptions, 'signal' | '__transportFactory'>;
+
+export interface CheckoutProviderProps {
+    options: CheckoutProviderOptions;
+    /** Called once when creating the checkout fails (never for cancellation). */
+    onError?: (error: CheckoutError) => void;
+    /** Called for every checkout warning (including those raised during initialize). */
+    onWarning?: (warning: WarningEvent) => void;
+    children?: ReactNode;
+}
+
+type WarningHandler = (w: WarningEvent) => void;
+
+interface WarningRecord {
+    buffer: WarningEvent[];
+    delivered: WeakMap<WarningHandler, number>;
+}
+
+interface ProviderState {
+    key: string;
+    checkout: CheckoutInstance | null;
+    status: CheckoutStatus;
+    error: CheckoutError | null;
+}
+
+type UpdateKey = 'locale' | 'appearance' | 'billingAddress' | 'shippingAddress';
+const UPDATE_KEYS: UpdateKey[] = ['locale', 'appearance', 'billingAddress', 'shippingAddress'];
+
+function isDevelopment(): boolean {
+    return typeof process !== 'undefined' && process?.env?.NODE_ENV !== 'production';
+}
+
+function identityKey(o: CheckoutProviderOptions): string {
+    // Only used for equality; never rendered or logged.
+    return JSON.stringify([
+        o.sessionId,
+        o.checkoutClientSecret,
+        o.customerAccessSecret ?? null,
+        o.env ?? null,
+        o.hostOrigin ?? null,
+    ]);
+}
+
+function pickUpdatable(o: CheckoutProviderOptions): Partial<Pick<CheckoutProviderOptions, UpdateKey>> {
+    return {
+        locale: o.locale,
+        appearance: o.appearance,
+        billingAddress: o.billingAddress,
+        shippingAddress: o.shippingAddress,
+    };
+}
+
+/**
+ * Creates a checkout instance for the given options and shares it with the tree below.
+ */
+export function CheckoutProvider(props: CheckoutProviderProps) {
+    const { options, children } = props;
+    const key = identityKey(options);
+
+    const [state, setState] = useState<ProviderState>({
+        key,
+        checkout: null,
+        status: 'loading',
+        error: null,
+    });
+
+    const optionsRef = useRef(options);
+    optionsRef.current = options;
+    const onErrorRef = useRef(props.onError);
+    onErrorRef.current = props.onError;
+    const onWarningRef = useRef(props.onWarning);
+    onWarningRef.current = props.onWarning;
+
+    const appliedRef = useRef<Partial<Pick<CheckoutProviderOptions, UpdateKey>>>(
+        pickUpdatable(options),
+    );
+    const subscribersRef = useRef<Set<WarningHandler>>(new Set());
+    const recordRef = useRef<WarningRecord>({ buffer: [], delivered: new WeakMap() });
+
+    const deliver = useCallback((handler: WarningHandler) => {
+        const record = recordRef.current;
+        let index = record.delivered.get(handler) ?? 0;
+        while (index < record.buffer.length) {
+            const w = record.buffer[index];
+            index += 1;
+            record.delivered.set(handler, index);
+            handler(w);
+        }
+    }, []);
+
+    const subscribeWarning = useCallback(
+        (handler: WarningHandler) => {
+            subscribersRef.current.add(handler);
+            deliver(handler);
+            return () => {
+                subscribersRef.current.delete(handler);
+            };
+        },
+        [deliver],
+    );
+
+    // The `onWarning` prop is an ordinary subscriber (latest closure through a ref).
+    useEffect(() => {
+        const forward: WarningHandler = (w) => onWarningRef.current?.(w);
+        return subscribeWarning(forward);
+    }, [subscribeWarning]);
+
+    // Identity effect: one AbortController per run.
+    useEffect(() => {
+        const controller = new AbortController();
+        let cancelled = false;
+        let instance: CheckoutInstance | null = null;
+        const record: WarningRecord = { buffer: [], delivered: new WeakMap() };
+        recordRef.current = record;
+        appliedRef.current = pickUpdatable(optionsRef.current);
+
+        const onInstanceWarning: WarningHandler = (w) => {
+            record.buffer.push(w);
+            subscribersRef.current.forEach((h) => deliver(h));
+        };
+
+        setState((prev) =>
+            prev.key === key && prev.status === 'loading' && prev.checkout === null
+                ? prev
+                : { key, checkout: null, status: 'loading', error: null },
+        );
+
+        createCheckout({ ...optionsRef.current, signal: controller.signal }).then(
+            (created) => {
+                if (cancelled) {
+                    created.destroy();
+                    return;
+                }
+                instance = created;
+                created.on('warning', onInstanceWarning);
+                setState({ key, checkout: created, status: 'ready', error: null });
+            },
+            (err: unknown) => {
+                if (cancelled) {
+                    return;
+                }
+                const error = err as CheckoutError;
+                if (error && error.code === ErrorCode.CANCELLED) {
+                    return;
+                }
+                setState({ key, checkout: null, status: 'error', error });
+                onErrorRef.current?.(error);
+            },
+        );
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+            if (instance) {
+                instance.off('warning', onInstanceWarning);
+                instance.destroy();
+            }
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [key, deliver]);
+
+    // Runtime updates: push only the changed keys, compared structurally.
+    const current = state.key === key ? state.checkout : null;
+    useEffect(() => {
+        if (!current) {
+            return;
+        }
+        const next = pickUpdatable(optionsRef.current);
+        const patch: Partial<Pick<CheckoutProviderOptions, UpdateKey>> = {};
+        let changed = false;
+        for (const k of UPDATE_KEYS) {
+            if (!shallowEqual(appliedRef.current[k], next[k])) {
+                (patch as Record<string, unknown>)[k] = next[k];
+                changed = true;
+            }
+        }
+        if (changed) {
+            appliedRef.current = next;
+            current.updateCheckout(patch).catch(() => {
+                // Update failures (for example after destroy) must not become unhandled rejections.
+            });
+        }
+    });
+
+    // paymentMethods is creation-time only: warn once in development when it changes.
+    const initialPaymentMethods = useRef(options.paymentMethods);
+    const warnedRef = useRef(false);
+    useEffect(() => {
+        if (
+            !warnedRef.current &&
+            isDevelopment() &&
+            !shallowEqual(initialPaymentMethods.current, options.paymentMethods)
+        ) {
+            warnedRef.current = true;
+            console.warn(
+                '[checkout-sdk-react] `paymentMethods` is read only when the checkout is created. ' +
+                    'Changing it later has no effect.',
+            );
+        }
+    });
+
+    const stale = state.key !== key;
+    const checkout = stale ? null : state.checkout;
+    const status: CheckoutStatus = stale ? 'loading' : state.status;
+    const error = stale ? null : state.error;
+
+    const value = useMemo<CheckoutContextValue>(
+        () => ({ checkout, status, error, subscribeWarning }),
+        [checkout, status, error, subscribeWarning],
+    );
+
+    return <CheckoutContext.Provider value={value}>{children}</CheckoutContext.Provider>;
+}
