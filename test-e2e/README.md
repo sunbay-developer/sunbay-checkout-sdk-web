@@ -40,6 +40,10 @@ exports):
   / parent window / postMessage channel**; card values are RSA-encrypted locally
   inside the hosted iframe and sent directly to the backend.
 
+The React package (`@sunbay/checkout-sdk-react`) is covered by C11: a React 18 merchant page
+(`harness/react.html`) built from `CheckoutProvider`, the Element components and `useConfirm`,
+including a Strict Mode run and a PCI scan of the merchant context.
+
 **Out of scope** (covered by existing unit tests): exhaustive value-by-value
 mapping of wallet `buttonType` / `buttonTheme` (`parseExpressOptions` /
 `resolveWalletButtonTheme`), pure utility functions, and every branch of the
@@ -175,6 +179,6 @@ regression may skip them by marker and orchestrate them separately.
 | `RUNNING.md` | How to run: start services, run full/by-priority/single, read results, AI loop |
 | `fixtures/test-cards.ts` | Sandbox test cards (public functional-test data) |
 | `server/` | Test backend + optional stub runtime |
-| `harness/` | Harness page + `window.__sunbayHarness` implementation |
+| `harness/` | Harness page + `window.__sunbayHarness` implementation; React harness (`react.html`, `react-app.tsx`, `build-react.mjs`, `window.__sunbayReactHarness`) for C11 |
 | `support/` | Playwright-side driver, PCI scan, card-entry helpers, skip conditions |
 | `tests/` | The 46 executable Playwright specs (one test per case) |

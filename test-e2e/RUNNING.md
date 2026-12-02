@@ -14,6 +14,9 @@ pnpm install
 
 # Build the SDK IIFE artifact (the harness loads js/dist/index.global.js via <script>)
 pnpm --filter @sunbay/checkout-sdk-js run build
+# For C11 (React harness) build every package: the React bundle resolves
+# @sunbay/checkout-sdk-react and @sunbay/checkout-sdk-js from their dist
+pnpm run build
 
 # Install the Playwright browser (Chromium)
 pnpm --filter @sunbay/checkout-sdk-e2e run install:browsers
@@ -69,6 +72,12 @@ curl -s http://localhost:3000/healthz   # expect 200
 > Port 8090 may be in use; to change it set `E2E_HARNESS_ORIGIN` and the backend
 > `PORT` (see `.env.example`).
 
+React harness (C11): `server/server.mjs` bundles `harness/react-app.tsx` into
+`harness/react.mjs` (git-ignored) with esbuild every time it starts, then serves
+`/harness/react.html`. Rebuild by hand with
+`pnpm --filter @sunbay/checkout-sdk-e2e run build:react-harness`. A running server that was reused
+(`reuseExistingServer`) keeps its old bundle: restart it after changing the React package.
+
 Optional stub (only for C1-03 PROTOCOL_UNSUPPORTED):
 
 ```bash
@@ -89,7 +98,8 @@ pnpm test
 pnpm test:p0            # P0 only (smoke / must-pass on release)
 pnpm test:p1            # P1 only
 pnpm exec playwright test --grep @p2
-pnpm exec playwright test --grep @c4         # a single category (C1..C7)
+pnpm exec playwright test --grep @c4         # a single category (C1..C11)
+pnpm exec playwright test --grep @c11        # React package cases (needs `pnpm run build` first)
 pnpm exec playwright test --grep-invert @optional   # exclude the optional set (error paths / wallet invoke)
 
 # A single case (by title keyword)
@@ -170,7 +180,10 @@ test-e2e/
 │   └── stub-runtime.mjs    Optional fake hello endpoint (PROTOCOL_UNSUPPORTED)
 ├── harness/
 │   ├── harness.html        Harness page (slot containers + loads the SDK IIFE)
-│   └── harness.mjs         window.__sunbayHarness implementation
+│   ├── harness.mjs         window.__sunbayHarness implementation
+│   ├── react.html          React harness page (C11)
+│   ├── react-app.tsx       React harness app, window.__sunbayReactHarness
+│   └── build-react.mjs     esbuild bundle -> react.mjs (run by server.mjs at start)
 ├── fixtures/
 │   └── test-cards.ts       Sandbox test cards
 ├── support/
@@ -183,5 +196,6 @@ test-e2e/
     ├── c4-theming.spec.ts              C4 (6)
     ├── c5-element-customization.spec.ts C5 (5)
     ├── c6-wallet-buttons.spec.ts       C6 (5)
-    └── c7-payment-lifecycle.spec.ts    C7 (10)
+    ├── c7-payment-lifecycle.spec.ts    C7 (10)
+    └── c11-react.spec.ts               C11 (8)
 ```

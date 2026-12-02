@@ -25,6 +25,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize, extname } from 'node:path';
+import { buildReactHarness } from '../harness/build-react.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 /** Repo-root-relative paths. server/ lives under test-e2e/. */
@@ -243,6 +244,14 @@ const server = createServer(async (req, res) => {
         sendJson(res, 500, { error: err.message ?? 'internal error' });
     }
 });
+
+// Bundle the React harness app (/harness/react.mjs) before accepting requests.
+try {
+    await buildReactHarness();
+} catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn(`  react harness build failed (C11 cases will fail): ${err.message}`);
+}
 
 server.listen(CONFIG.port, () => {
     // eslint-disable-next-line no-console

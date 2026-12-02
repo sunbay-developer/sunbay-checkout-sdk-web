@@ -6,6 +6,7 @@
     "type": "module",
     "scripts": {
         "server": "node server/server.mjs",
+        "build:react-harness": "node harness/build-react.mjs",
         "stub": "node server/stub-runtime.mjs",
         "test": "playwright test",
         "test:p0": "playwright test --grep @p0",
@@ -18,7 +19,14 @@
     },
     "devDependencies": {
         "@playwright/test": "^1.48.0",
+        "@sunbay/checkout-sdk-js": "workspace:*",
+        "@sunbay/checkout-sdk-react": "workspace:*",
         "@types/node": "^22.0.0",
+        "@types/react": "^18.3.0",
+        "@types/react-dom": "^18.3.0",
+        "esbuild": "^0.27.0",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
         "typescript": "^5.6.0"
     },
     "dependencies": {
