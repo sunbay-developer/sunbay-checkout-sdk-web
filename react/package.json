@@ -21,7 +21,7 @@
         "access": "public"
     },
     "scripts": {
-        "build": "tsup",
+        "build": "tsup && node scripts/check-dist.mjs",
         "test": "vitest run",
         "type-check": "tsc --noEmit",
         "test:matrix": "bash scripts/test-matrix.sh",
@@ -29,8 +29,8 @@
     },
     "peerDependencies": {
         "@sunbay/checkout-sdk-js": "workspace:^",
-        "react": ">=16.8.0 <20.0.0",
-        "react-dom": ">=16.8.0 <20.0.0"
+        "react": ">=16.9.0 <20.0.0",
+        "react-dom": ">=16.9.0 <20.0.0"
     },
     "devDependencies": {
         "@sunbay/checkout-sdk-js": "workspace:*",
