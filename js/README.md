@@ -175,8 +175,10 @@ challenges: it only emits the event. Your page must handle the action.
 
 - `mount(target, { timeoutMs })` times out after 30 s by default: the iframe is removed
   and it rejects `RUNTIME_LOAD_FAILED`.
-- `unmount()` / `destroy()` while an element is loading rejects the in-flight `mount()`
-  (`RUNTIME_LOAD_FAILED` / `INSTANCE_DESTROYED`). If you call `mount()` without
+- `unmount()` while an element is loading rejects the in-flight `mount()` with `CANCELLED`
+  (a caller cancel, not a failure; the same code `createCheckout` uses when its `signal` aborts).
+  `destroy()` rejects it with `INSTANCE_DESTROYED`. A load failure or timeout rejects
+  `RUNTIME_LOAD_FAILED`. If you call `mount()` without
   `catch`/`await`, that surfaces as an **unhandled rejection**; always handle it.
 - `checkout.updateCheckout({ locale?, appearance?, billingAddress?, shippingAddress? })` hot-switches locale/appearance and replaces the host-provided addresses.
 - `getSession()`, `refresh()`, `getPaymentStatus()` read session/payment state. `getPaymentMethods()` splits the methods into `express` (wallets, with device `available`) and `regular`.
@@ -188,7 +190,6 @@ challenges: it only emits the event. Your page must handle the action.
 
 - `confirm()` resolves only terminal outcomes or the watchdog `pending` (see above); the
   slot is held until terminal or `destroy()`.
-- `mount()` interrupted by `unmount()` rejects with `CANCELLED`; `destroy()` rejects with `INSTANCE_DESTROYED`.
 - `mount()` has a timeout (`timeoutMs`, default 30 s) and cancellation semantics.
 - `on()` is typed per event name; `element.on` is scoped to its `elementId`.
 - Hosted pages are loaded from `/embed/sdk/*`; deploy the runtime first.

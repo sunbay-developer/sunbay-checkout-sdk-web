@@ -8,6 +8,10 @@ merchant page**.
 
 For the complete, type-by-type API reference see [`api.md`](./api.md).
 
+Using React? The `@sunbay/checkout-sdk-react` package wraps this SDK in a provider, Element
+components and hooks (`CheckoutProvider`, `CardElement`, `useConfirm`). See its
+[README](../../../react/README.md).
+
 ---
 
 ## Table of contents
