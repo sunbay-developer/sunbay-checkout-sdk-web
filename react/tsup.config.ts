@@ -11,7 +11,6 @@ export default defineConfig({
     external: [
         'react',
         'react-dom',
-        'react/jsx-runtime',
         '@sunbay/checkout-sdk-js',
         '@sunbay/checkout-sdk-protocol',
     ],
