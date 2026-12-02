@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CheckoutProvider } from '../src/CheckoutProvider';
+import { useCheckout } from '../src/hooks/useCheckout';
 import { useConfirm } from '../src/hooks/useConfirm';
 import { createFakeCheckout } from './support/fakeCheckout';
 import type { FakeCheckout } from './support/fakeCheckout';
@@ -10,28 +12,6 @@ vi.mock('@sunbay/checkout-sdk-js', async () => {
     const actual = await vi.importActual<Record<string, unknown>>('@sunbay/checkout-sdk-js');
     const { mockModule } = await import('./support/fakeCheckout');
     return mockModule(actual);
-});
-
-const tracker = vi.hoisted(() => ({
-    on: false,
-    setters: [] as Array<{ mock: { calls: unknown[] } }>,
-}));
-
-vi.mock('react', async () => {
-    const actual = await vi.importActual<typeof import('react')>('react');
-    return {
-        ...actual,
-        // Wraps state setters created while `tracker.on` is set so tests can count updates.
-        useState: ((init: unknown) => {
-            const [value, set] = (actual.useState as any)(init);
-            if (!tracker.on) {
-                return [value, set];
-            }
-            const spy = vi.fn(set);
-            tracker.setters.push(spy);
-            return [value, spy];
-        }) as typeof actual.useState,
-    };
 });
 
 let fake: FakeCheckout;
@@ -118,6 +98,7 @@ describe('useConfirm', () => {
         });
         expect(caught).toBe(busy);
         expect(result.current.isConfirming).toBe(true);
+        expect(result.current.error).toBeNull();
         const outcome = { status: 'succeeded', operationId: 'op_1' };
         await act(async () => {
             first.resolve(outcome);
@@ -125,6 +106,7 @@ describe('useConfirm', () => {
         });
         expect(result.current.isConfirming).toBe(false);
         expect(result.current.outcome).toBe(outcome);
+        expect(result.current.error).toBeNull();
     });
 
     it('REQUEST_TIMEOUT rejection keeps paymentStateKnown false in error', async () => {
@@ -207,28 +189,65 @@ describe('useConfirm', () => {
     });
 
     it('no state update after unmount', async () => {
-        const setters = tracker.setters;
-        setters.length = 0;
-        tracker.on = true;
-        const hook = renderHook(() => useConfirm(), { wrapper });
-        tracker.on = false;
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        let renders = 0;
+        const { result, unmount } = renderHook(
+            () => {
+                renders += 1;
+                return useConfirm();
+            },
+            { wrapper },
+        );
         fake.resolve();
         await flush();
+        // Control: a call that settles while mounted does update state.
+        const first = { status: 'succeeded', operationId: 'o1' };
+        fake.instance.confirm.mockResolvedValueOnce(first);
+        const rendersBeforeControl = renders;
+        await act(async () => {
+            await result.current.confirm();
+        });
+        expect(result.current.outcome).toBe(first);
+        expect(renders).toBeGreaterThan(rendersBeforeControl);
+
         const pending = deferred<unknown>();
         fake.instance.confirm.mockReturnValueOnce(pending.promise);
-        const { result, unmount } = hook;
         let call!: Promise<unknown>;
         act(() => {
             call = result.current.confirm();
         });
         unmount();
-        const callsBefore = setters.reduce((n, s) => n + s.mock.calls.length, 0);
-        const outcome = { status: 'succeeded', operationId: 'o' };
+        const rendersAtUnmount = renders;
+        const outcome = { status: 'succeeded', operationId: 'o2' };
         pending.resolve(outcome);
         await expect(call).resolves.toBe(outcome);
-        const callsAfter = setters.reduce((n, s) => n + s.mock.calls.length, 0);
-        expect(setters.length).toBeGreaterThan(0);
-        expect(callsAfter).toBe(callsBefore);
+        expect(renders).toBe(rendersAtUnmount);
+        expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it('confirm issued in an effect of the render that becomes ready sees the instance', async () => {
+        const outcome = { status: 'succeeded', operationId: 'o' };
+        fake.instance.confirm.mockResolvedValueOnce(outcome);
+        const calls: Array<Promise<unknown>> = [];
+        renderHook(
+            () => {
+                const { checkout } = useCheckout();
+                const { confirm } = useConfirm();
+                useEffect(() => {
+                    if (checkout) {
+                        calls.push(confirm());
+                    }
+                }, [checkout, confirm]);
+            },
+            { wrapper },
+        );
+        await act(async () => {
+            fake.resolve();
+            await Promise.resolve();
+        });
+        expect(calls).toHaveLength(1);
+        await expect(calls[0]).resolves.toBe(outcome);
+        expect(fake.instance.confirm).toHaveBeenCalledTimes(1);
     });
 
     it('isConfirming resets after settle', async () => {

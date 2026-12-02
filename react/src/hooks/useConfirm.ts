@@ -27,7 +27,9 @@ function notReadyError(): CheckoutError {
 export function useConfirm(): UseConfirmResult {
     const { checkout } = useCheckout();
     const checkoutRef = useRef(checkout);
-    checkoutRef.current = checkout;
+    useEffect(() => {
+        checkoutRef.current = checkout;
+    }, [checkout]);
 
     const mounted = useRef(true);
     useEffect(() => {
@@ -47,13 +49,16 @@ export function useConfirm(): UseConfirmResult {
 
     const confirm = useCallback((opts?: ConfirmOptions): Promise<PaymentOutcome> => {
         const instance = checkoutRef.current;
-        if (mounted.current) {
+        // Only a call that starts while none is in flight owns the hook state; a busy duplicate
+        // still gets its rejection but never writes `outcome` or `error`.
+        const owner = activeCall.current === 0;
+        if (owner && mounted.current) {
             setOutcome(null);
             setError(null);
         }
         if (!instance) {
             const err = notReadyError();
-            if (mounted.current) {
+            if (owner && mounted.current) {
                 setError(err);
             }
             return Promise.reject(err);
@@ -65,7 +70,6 @@ export function useConfirm(): UseConfirmResult {
         } catch (e) {
             promise = Promise.reject(e);
         }
-        const owner = activeCall.current === 0;
         if (owner) {
             activeCall.current = id;
             if (mounted.current) {
@@ -83,14 +87,14 @@ export function useConfirm(): UseConfirmResult {
         return promise.then(
             (result) => {
                 finish();
-                if (mounted.current) {
+                if (owner && mounted.current) {
                     setOutcome(result);
                 }
                 return result;
             },
             (err: CheckoutError) => {
                 finish();
-                if (mounted.current) {
+                if (owner && mounted.current) {
                     setError(err);
                 }
                 throw err;
