@@ -29,6 +29,38 @@ function baseOptions(over: Partial<CheckoutProviderOptions> = {}): CheckoutProvi
     };
 }
 
+
+/** Reads the state of every useState hook of the nearest CheckoutProvider fiber above `node`. */
+function providerHookStates(node: Element): unknown[] {
+    const fiberKey = Object.keys(node).find(
+        (k) => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$'),
+    );
+    type Fiber = { type: unknown; return: Fiber | null; memoizedState: Hook | null };
+    type Hook = { memoizedState: unknown; queue: unknown; next: Hook | null };
+    let fiber: Fiber | null = (node as unknown as Record<string, Fiber>)[fiberKey!] ?? null;
+    while (fiber && fiber.type !== CheckoutProvider) {
+        fiber = fiber.return;
+    }
+    const states: unknown[] = [];
+    for (let hook = fiber?.memoizedState ?? null; hook; hook = hook.next) {
+        if (hook.queue) {
+            states.push(hook.memoizedState);
+        }
+    }
+    return states;
+}
+
+function safeStringify(value: unknown): string {
+    const seen = new WeakSet<object>();
+    return JSON.stringify(value, (_k, v: unknown) => {
+        if (typeof v === 'object' && v !== null) {
+            if (seen.has(v)) return '[cycle]';
+            seen.add(v);
+        }
+        return v;
+    });
+}
+
 let fake: FakeCheckout;
 let latest: CheckoutContextValue | null;
 
@@ -346,6 +378,29 @@ describe('CheckoutProvider', () => {
         off();
         latest!.subscribeWarning(late);
         expect(late.mock.calls).toEqual([[w1], [w2], [w3]]);
+    });
+
+    it('the Provider hook state holds a numeric identity token, never a secret', async () => {
+        const view = render(
+            <Tree options={baseOptions()}>
+                <span id="anchor">child</span>
+            </Tree>,
+        );
+        await act(async () => fake.resolve());
+        view.rerender(
+            <Tree options={baseOptions({ checkoutClientSecret: `${SECRET}_2` })}>
+                <span id="anchor">child</span>
+            </Tree>,
+        );
+        const states = providerHookStates(view.container.querySelector('#anchor')!);
+        expect(states.length).toBeGreaterThan(0);
+        const serialized = safeStringify(states);
+        expect(serialized).not.toContain(SECRET);
+        expect(serialized).not.toContain(CUSTOMER_SECRET);
+        const providerState = states.find(
+            (st): st is { key: unknown } => typeof st === 'object' && st !== null && 'key' in st,
+        );
+        expect(typeof providerState?.key).toBe('number');
     });
 
     it('secrets never appear in the rendered DOM, the context value, the error object or console output', async () => {

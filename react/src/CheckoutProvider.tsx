@@ -38,7 +38,8 @@ interface WarningRecord {
 }
 
 interface ProviderState {
-    key: string;
+    /** Identity generation (a number, so React state and DevTools never hold a secret). */
+    key: number;
     checkout: CheckoutInstance | null;
     status: CheckoutStatus;
     error: CheckoutError | null;
@@ -46,9 +47,8 @@ interface ProviderState {
 
 type UpdateKey = UpdatableKey;
 
-function identityKey(o: CheckoutProviderOptions): string {
-    // Only used for equality; never rendered or logged.
-    return JSON.stringify(IDENTITY_KEYS.map((k) => o[k] ?? null));
+function identityValues(o: CheckoutProviderOptions): unknown[] {
+    return IDENTITY_KEYS.map((k) => o[k] ?? null);
 }
 
 function pickUpdatable(o: CheckoutProviderOptions): Partial<Pick<CheckoutProviderOptions, UpdateKey>> {
@@ -64,7 +64,16 @@ function pickUpdatable(o: CheckoutProviderOptions): Partial<Pick<CheckoutProvide
  */
 export function CheckoutProvider(props: CheckoutProviderProps): ReactElement {
     const { options, children } = props;
-    const key = identityKey(options);
+    // The identity values (which include secrets) stay in a ref and are only compared; state and
+    // effect dependencies carry a generation number that changes when the identity changes.
+    const identityRef = useRef<{ values: unknown[]; generation: number } | null>(null);
+    const values = identityValues(options);
+    if (identityRef.current === null) {
+        identityRef.current = { values, generation: 0 };
+    } else if (!structuralEqual(identityRef.current.values, values)) {
+        identityRef.current = { values, generation: identityRef.current.generation + 1 };
+    }
+    const key = identityRef.current.generation;
 
     const [state, setState] = useState<ProviderState>({
         key,
