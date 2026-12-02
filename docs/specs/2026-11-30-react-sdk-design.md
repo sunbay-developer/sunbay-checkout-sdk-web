@@ -235,7 +235,7 @@ sdk/web/react/
 
 ## 11. 留给实现者的决定
 
-- 0.x 阶段 peer 范围写 `^` 还是 `~`，以及 pnpm pack 对 peer 里 `workspace:` 的替换结果，用 dry-run 验证后定。
+- 已验证（`pnpm release 0.0.0-dryrun.1 --dry-run`）：`pnpm pack` 把 peer 里的 `workspace:^` 替换为 `^<version>`（0.4.0 时为 `^0.4.0`，dry-run 时为 `^0.0.0-dryrun.1`），沿用 `^`。devDependencies 里的 `workspace:*` 也被替换为精确版本，tarball 中不残留 `workspace:`。
 - Element 选项里“创建后不可变”的字段清单，实现时逐字段核对 js 源码。
 - `paymentMethods` 变化时的处理（只警告还是重建实例），实现时按 js 实际约束选择，并写进文档和测试。
 - 覆盖率工具细节（v8 或 istanbul）。

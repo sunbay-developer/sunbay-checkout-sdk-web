@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# scripts/release.sh — 一键发布 @sunbay/checkout-sdk-protocol + @sunbay/checkout-sdk-js
+# scripts/release.sh — 一键发布 @sunbay/checkout-sdk-protocol + js + react
 #
-# 版本策略：lockstep（两包始终同版本号）。传入一个目标版本，两包一起升并发布。
+# 版本策略：lockstep（三包始终同版本号）。传入一个目标版本，三包一起升并发布。
 #
 # 为什么不是直接 `pnpm publish`：
 #   1. 本机全局 ~/.npmrc 的 registry 指向淘宝镜像（只读），`pnpm publish` 会误发到镜像并
@@ -83,22 +83,24 @@ fi
 
 echo "==> 目标版本（lockstep）: $VERSION  ${DRY_RUN:+（dry-run）}${TAG:+  dist-tag: $TAG}"
 
-# 1) 两包版本号升到目标版本（lockstep）
-for pkg in protocol js; do
+# 1) 三包版本号升到目标版本（lockstep）
+for pkg in protocol js react; do
     node -e "const f='$pkg/package.json';const p=require('./'+f);p.version='$VERSION';require('fs').writeFileSync(f,JSON.stringify(p,null,4)+'\n')"
     echo "    $pkg/package.json → $VERSION"
 done
 
-# 2) 全量 build（protocol 先于 js；js 的 __SDK_VERSION__ 随 package.json 注入）
+# 2) 全量 build（protocol → js → react；js 的 __SDK_VERSION__ 随 package.json 注入）
 echo "==> build"
 pnpm --filter @sunbay/checkout-sdk-protocol run build >/dev/null
 pnpm --filter @sunbay/checkout-sdk-js run build >/dev/null
+pnpm --filter @sunbay/checkout-sdk-react run build >/dev/null
 echo "    build ok"
 
 # 3) 校验门禁（type-check + test），失败即止
 echo "==> type-check + test"
 pnpm -r run type-check >/dev/null
 pnpm --filter @sunbay/checkout-sdk-js run test >/dev/null
+pnpm --filter @sunbay/checkout-sdk-react run test >/dev/null
 echo "    gates ok"
 
 # publish 单个 tarball 的函数：pnpm pack（替换 workspace:*）→ npm publish tarball（绕镜像+token）
@@ -109,9 +111,16 @@ publish_pkg() {
     tgz="$(pnpm pack 2>/dev/null | tail -1)"
     # 校验 tarball 内 version 与 workspace 替换
     local info
-    info="$(tar -xzOf "$tgz" package/package.json 2>/dev/null | node -e "const p=JSON.parse(require('fs').readFileSync(0));const d=p.dependencies?.['@sunbay/checkout-sdk-protocol']||'(none)';console.log(p.version+' | protocol-dep='+d)")"
+    info="$(tar -xzOf "$tgz" package/package.json 2>/dev/null | node -e "
+const p=JSON.parse(require('fs').readFileSync(0));
+const dep={'@sunbay/checkout-sdk-js':p.dependencies?.['@sunbay/checkout-sdk-protocol'],'@sunbay/checkout-sdk-react':p.peerDependencies?.['@sunbay/checkout-sdk-js']};
+const label={'@sunbay/checkout-sdk-js':'protocol-dep','@sunbay/checkout-sdk-react':'js-peer'}[p.name];
+let out=p.version;
+if(label)out+=' | '+label+'='+(dep[p.name]||'(none)');
+const bad=['dependencies','peerDependencies','optionalDependencies'].some(k=>Object.values(p[k]||{}).some(v=>String(v).startsWith('workspace:')));
+console.log(out+(bad?' | WORKSPACE-LEFT':''));")"
     echo "    $name tarball: $info"
-    if [[ "$info" == *"workspace:"* ]]; then
+    if [[ "$info" == *"WORKSPACE-LEFT"* ]]; then
         echo "错误: $name tarball 仍含未替换的 workspace: 依赖" >&2
         rm -f "$tgz"; popd >/dev/null; exit 1
     fi
@@ -132,18 +141,20 @@ publish_pkg() {
     popd >/dev/null
 }
 
-# 4) 发布（先 protocol 后 js；js 依赖 protocol 的已发布版本）
+# 4) 发布（protocol → js → react；后者依赖前者的已发布版本）
 echo "==> publish protocol"
 publish_pkg protocol "@sunbay/checkout-sdk-protocol"
 echo "==> publish js"
 publish_pkg js "@sunbay/checkout-sdk-js"
+echo "==> publish react"
+publish_pkg react "@sunbay/checkout-sdk-react"
 
 echo ""
 if [[ "$DRY_RUN" == true ]]; then
-    echo "✓ dry-run 完成（未实发）。两包 package.json 已升到 ${VERSION}，请按需 git 还原或提交。"
+    echo "✓ dry-run 完成（未实发）。三包 package.json 已升到 ${VERSION}，请按需还原：git checkout protocol/package.json js/package.json react/package.json"
 else
-    echo "✓ 发布完成: protocol@$VERSION + js@$VERSION"
-    echo "  后续: 1) git 提交两包 package.json 版本改动并 push"
+    echo "✓ 发布完成: protocol@$VERSION + js@$VERSION + react@$VERSION"
+    echo "  后续: 1) git 提交三包 package.json 版本改动并 push"
     echo "        2) checkout 仓 bump 依赖到 ^$VERSION 并 npm install 锁 lockfile（见 checkout AGENTS.md）"
     echo "        3) npm 索引传播有几分钟延迟，稍后可 npm view @sunbay/checkout-sdk-js version 复查"
 fi
