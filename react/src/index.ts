@@ -1,0 +1,12 @@
+/**
+ * @sunbay/checkout-sdk-react public entry.
+ */
+
+/**
+ * Package version. Injected at build time by tsup's `define` from `package.json` as
+ * `__SDK_VERSION__` (see tsup.config.ts). Environments without a build (e.g. vitest running
+ * src directly) fall back to `'0.0.0'`.
+ */
+declare const __SDK_VERSION__: string;
+export const version: string =
+    typeof __SDK_VERSION__ !== 'undefined' ? __SDK_VERSION__ : '0.0.0';
