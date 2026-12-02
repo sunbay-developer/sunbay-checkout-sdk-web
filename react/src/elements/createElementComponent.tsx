@@ -1,3 +1,7 @@
+/** @jsxRuntime classic */
+/** @jsx React.createElement */
+/** @jsxFrag React.Fragment */
+import * as React from 'react';
 import { forwardRef, useContext, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ForwardedRef } from 'react';
 import { ErrorCode } from '@sunbay/checkout-sdk-js';
