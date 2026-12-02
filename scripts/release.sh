@@ -223,6 +223,9 @@ console.log(out+(bad?' | CHECK-FAILED':''));")" || {
     fi
 }
 
+# 已成功发布的包（阶段二失败时用于提示，避免重发同一版本）
+PUBLISHED=()
+
 # publish_tgz：npm publish 一个已校验的 tarball（绕镜像+token）
 publish_tgz() {
     local tgz="$1" name="$2"
@@ -233,10 +236,18 @@ publish_tgz() {
         echo "    [dry-run] 跳过 npm publish $name@$VERSION"
         echo "    [dry-run] 将执行: npm publish \"$tgz\" --registry \"$REGISTRY\" --//registry.npmjs.org/:_authToken=<redacted> --access public${TAG:+ --tag \"$TAG\"}"
     else
-        npm publish "$tgz" \
+        if ! npm publish "$tgz" \
             --registry "$REGISTRY" \
             --//registry.npmjs.org/:_authToken="$SUNBAY_NPM_TOKEN" \
-            --access public ${tag_args[@]+"${tag_args[@]}"} >/dev/null
+            --access public ${tag_args[@]+"${tag_args[@]}"} >/dev/null; then
+            local done_list="${PUBLISHED[*]+"${PUBLISHED[*]}"}"
+            echo "错误: 发布 ${name}@${VERSION} 失败（阶段二，部分发布）。" >&2
+            echo "  already published: ${done_list:-(none)}; do not retry the same version for those packages;" >&2
+            echo "  fix the cause, then publish only the remaining packages at ${VERSION} (pnpm pack + npm publish <tgz> --registry ${REGISTRY}), in order protocol → js → react." >&2
+            echo "  npm 版本号不可复用：已发布的包不要再以 ${VERSION} 重发。" >&2
+            exit 1
+        fi
+        PUBLISHED+=("${name}@${VERSION}")
         echo "    + 已发布 $name@$VERSION${TAG:+（dist-tag: ${TAG}）}"
     fi
 }

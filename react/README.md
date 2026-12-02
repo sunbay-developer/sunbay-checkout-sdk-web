@@ -21,6 +21,9 @@ npm i @sunbay/checkout-sdk-react @sunbay/checkout-sdk-js react react-dom
 
 ## 5-minute example
 
+The snippets in this README are minimal sketches. Replace the markup, loading states and error
+handling with your own UI code.
+
 1. **Server:** create the checkout session with `sessionType: 'embedded'` using your API key, and
    return `sessionId` and `checkoutClientSecret` to the browser over an authenticated HTTPS
    response. Never put the secret in a URL or in logs.
@@ -134,6 +137,11 @@ The package bundle already starts with `"use client"`, so you can import it from
 Component file and render the components directly. Hooks and event handlers still need a Client
 Component of your own (add `"use client"` to that file). Create the session in a Server Component
 or Route Handler, and pass `sessionId` and `checkoutClientSecret` to the client component as props.
+
+Function props (`onError`, `onWarning`, `onReady`, `onChange`, `onLoadError`, ...) cannot be passed
+from a Server Component: React only serializes plain data across the server/client boundary. Render
+`CheckoutProvider` and the Elements inside your own Client Component and define the callbacks
+there.
 
 ## Stripe concept mapping
 

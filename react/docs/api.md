@@ -10,10 +10,13 @@ Supported React: `>=16.9.0 <20.0.0`, tested on 16.14, 17, 18 and 19. The bundle 
 ## `CheckoutProvider`
 
 ```ts
-function CheckoutProvider(props: CheckoutProviderProps): JSX.Element;
+function CheckoutProvider(props: CheckoutProviderProps): ReactElement;
+
+// Everything `createCheckout` takes except `signal` and js internals.
+type CheckoutProviderOptions = Omit<CreateCheckoutOptions, 'signal' | '__transportFactory'>;
 
 interface CheckoutProviderProps {
-    options: CheckoutProviderOptions; // CreateCheckoutOptions without `signal`
+    options: CheckoutProviderOptions;
     onError?: (error: CheckoutError) => void;
     onWarning?: (warning: WarningEvent) => void;
     children?: ReactNode;
@@ -36,7 +39,8 @@ so passing a new object literal with the same content does not trigger an update
   value stays. To clear it, recreate the checkout (change an identity field) or pass an explicit
   value (for addresses, `{}` clears).
 - `updateCheckout` failures only log a development warning with the error code. The update is
-  retried on a later render.
+  retried on a later render (the failed keys are compared structurally, so an equal new object
+  is still resent).
 
 **Creation-time fields.** `paymentMethods` is read at creation only. Changing it later logs a
 development warning and has no effect.
@@ -53,9 +57,11 @@ development warning and has no effect.
 ```ts
 function useCheckout(): UseCheckoutResult;
 
+type CheckoutStatus = 'loading' | 'ready' | 'error';
+
 interface UseCheckoutResult {
     checkout: CheckoutInstance | null; // null until ready
-    status: CheckoutStatus; // 'loading' | 'ready' | 'error'
+    status: CheckoutStatus;
     error: CheckoutError | null;
 }
 ```
@@ -140,6 +146,7 @@ function ConfirmWithCodes() {
 ## Element components
 
 ```ts
+// Component<P> = ForwardRefExoticComponent<P & RefAttributes<CheckoutElement>>
 const CardElement: Component<CardElementProps>;
 const CardNumberElement: Component<CardNumberElementProps>;
 const CardExpiryElement: Component<CardExpiryElementProps>;
@@ -153,7 +160,8 @@ Each component is a `forwardRef` component. The `ref` gives the js `CheckoutElem
 `CheckoutProvider`. The component creates and mounts the Element once the checkout is ready, and
 destroys it on unmount. Mutual-exclusion rules from the js SDK still apply.
 
-Props shared by all Elements (`ElementProps<T>`):
+Props shared by all Elements (exported as `ElementProps<T>`, where `T` is the Element's options
+type; `CardElementProps` and the other per-component props types derive from it):
 
 | Prop | Description |
 | --- | --- |
@@ -161,7 +169,7 @@ Props shared by all Elements (`ElementProps<T>`):
 | `id`, `className`, `style` | Applied to the container `div` that hosts the iframe. |
 | `onReady` | Bound to `elementReady` (the iframe loaded). Payload `ElementReadyEvent`. Field-level `ready` is not exposed. |
 | `onChange`, `onFocus`, `onBlur` | The js Element events of the same name. |
-| `onLoadError` | Mount failures and `loadError` events, called once per Element. |
+| `onLoadError` | Mount failures and `loadError` events, called once per distinct error (see below). |
 | `onAvailabilityChange` | `ExpressCheckoutElement` only. Receives `AvailableWallets`. |
 
 ### Updatable options
@@ -214,6 +222,12 @@ From `@sunbay/checkout-sdk-js`: the values `ErrorCode` and `WARNING_CODES`, and 
 checkout, Elements, events, errors, outcomes, appearance and session views (see
 `src/index.ts` for the full list). `createCheckout`, the handle classes and transport internals
 are intentionally not re-exported. `version` is the package version string.
+
+Own types exported by this package: `CheckoutProviderProps`, `CheckoutProviderOptions`,
+`CheckoutStatus`, `UseCheckoutResult`, `InstanceEventName`, `UseConfirmResult`, `ElementProps`
+and the per-component props types (`CardElementProps`, `CardNumberElementProps`,
+`CardExpiryElementProps`, `CardCvcElementProps`, `AddressElementProps`,
+`ExpressCheckoutElementProps`).
 
 ## js to react capability table
 
