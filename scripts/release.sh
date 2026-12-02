@@ -16,13 +16,16 @@
 #      脚本绝不打印 token、不写盘持久化 .npmrc。
 #
 # 用法：
-#   SUNBAY_NPM_TOKEN=... bash scripts/release.sh <version> [--dry-run] [--tag <name>]
-#   （--dry-run 与 --tag <name> 可在 version 之后以任意顺序出现）
+#   SUNBAY_NPM_TOKEN=... bash scripts/release.sh <version> [--dry-run] [--tag <name>] [--skip-version-check]
+#   （--dry-run、--tag <name>、--skip-version-check 可在 version 之后以任意顺序出现）
 #   例：bash scripts/release.sh 0.0.3
 #       bash scripts/release.sh 0.0.3 --dry-run   # 只 build+pack 校验，不实发
 #       bash scripts/release.sh 0.0.3 --tag next  # 发布到 dist-tag next（默认 latest）
 #   --tag：仅在显式传入时才给 npm publish 追加 --tag；不传则行为不变（latest）。
 #         建议先 --tag next 发布，待托管运行时上线后再用 npm dist-tag add 提升为 latest。
+#   --skip-version-check：跳过「目标版本必须大于 npm 上 protocol/js 最新已发布版本」的联网检查
+#         （仅用于离线 dry-run；真实发布不要使用）。该检查用 `npm view <pkg> version` 只读查询官方
+#         registry；react 尚未发布（404）视为通过。
 #
 set -euo pipefail
 
@@ -30,15 +33,20 @@ REGISTRY="https://registry.npmjs.org"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-USAGE="用法: bash scripts/release.sh <version> [--dry-run] [--tag <name>]"
+USAGE="用法: bash scripts/release.sh <version> [--dry-run] [--tag <name>] [--skip-version-check]"
 VERSION="${1:-}"
 DRY_RUN=false
 TAG=""
+SKIP_VERSION_CHECK=false
 if [[ $# -gt 0 ]]; then shift; fi
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dry-run)
             DRY_RUN=true
+            shift
+            ;;
+        --skip-version-check)
+            SKIP_VERSION_CHECK=true
             shift
             ;;
         --tag)
@@ -82,6 +90,73 @@ if [[ "$DRY_RUN" == false && -z "${SUNBAY_NPM_TOKEN:-}" ]]; then
 fi
 
 echo "==> 目标版本（lockstep）: $VERSION  ${DRY_RUN:+（dry-run）}${TAG:+  dist-tag: $TAG}"
+
+# 0) 版本检查（在改任何文件之前）：目标版本必须大于 npm 上 protocol / js 的最新已发布版本。
+#    react 可能尚未发布（404）→ 视为通过。只读 `npm view`，不使用 token。
+# 比较逻辑（单引号字符串，JS 内只用双引号）。退出码：0 = $1 > $2，1 = 否，2 = 非法版本号。
+VERSION_CMP_JS='
+const parse = (v) => {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(v);
+  return m && { n: [+m[1], +m[2], +m[3]], pre: m[4] ? m[4].split(".") : null };
+};
+const a = parse(process.argv[1]);
+const b = parse(process.argv[2]);
+if (!a || !b) process.exit(2);
+for (let i = 0; i < 3; i++) {
+  if (a.n[i] !== b.n[i]) process.exit(a.n[i] > b.n[i] ? 0 : 1);
+}
+if (!a.pre && !b.pre) process.exit(1);
+if (!a.pre) process.exit(0);
+if (!b.pre) process.exit(1);
+for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i++) {
+  const x = a.pre[i];
+  const y = b.pre[i];
+  if (x === undefined) process.exit(1);
+  if (y === undefined) process.exit(0);
+  if (x === y) continue;
+  const xn = /^\d+$/.test(x);
+  const yn = /^\d+$/.test(y);
+  if (xn && yn) process.exit(+x > +y ? 0 : 1);
+  if (xn) process.exit(1);
+  if (yn) process.exit(0);
+  process.exit(x > y ? 0 : 1);
+}
+process.exit(1);
+'
+version_greater() {
+    node -e "$VERSION_CMP_JS" "$1" "$2"
+}
+
+check_published_version() {
+    local name="$1" published rc
+    set +e
+    published="$(npm view "$name" version --registry "$REGISTRY" 2>&1)"
+    rc=$?
+    set -e
+    if [[ $rc -ne 0 ]]; then
+        if [[ "$published" == *E404* || "$published" == *"404 Not Found"* ]]; then
+            echo "    ${name}: 尚未发布（OK）"
+            return 0
+        fi
+        echo "错误: 无法查询 $name 的已发布版本（npm view 失败）。离线时可加 --skip-version-check。" >&2
+        exit 1
+    fi
+    published="$(echo "$published" | tail -1 | tr -d '[:space:]')"
+    if ! version_greater "$VERSION" "$published"; then
+        echo "错误: 目标版本 ${VERSION} 不大于 ${name} 已发布的最新版本 ${published}。请选择更大的版本号（向后兼容的新增须升 minor；见 AGENTS.md §4）。" >&2
+        exit 1
+    fi
+    echo "    ${name}: 已发布 ${published} < ${VERSION}（OK）"
+}
+
+if [[ "$SKIP_VERSION_CHECK" == true ]]; then
+    echo "==> 跳过版本检查（--skip-version-check）"
+else
+    echo "==> 版本检查（官方 registry，只读）"
+    check_published_version "@sunbay/checkout-sdk-protocol"
+    check_published_version "@sunbay/checkout-sdk-js"
+    check_published_version "@sunbay/checkout-sdk-react"
+fi
 
 # 1) 三包版本号升到目标版本（lockstep）
 for pkg in protocol js react; do
