@@ -3,6 +3,10 @@
 Merchant-facing browser JS SDK. Read the repo-root `checkout-sdk-web/AGENTS.md`
 before starting.
 
+> **React impact:** any change to `js/` or `protocol/` must be assessed for the React
+> package in `react/` before finishing. The full rule is in the repo-root `AGENTS.md`
+> "JS ↔ React sync" section (added in a later task).
+
 ---
 
 ## 1. Responsibilities and entry point

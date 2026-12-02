@@ -6,6 +6,19 @@ All notable changes to `@sunbay/checkout-sdk-js` are documented here. The format
 
 ## [Unreleased]
 
+### Added
+
+- `createCheckout` option `signal` (`AbortSignal`): aborting before the instance resolves rejects
+  with the new error code `CANCELLED` and tears down the iframe and transport.
+- `ErrorCode.CANCELLED`: the operation was cancelled by the caller, not a failure.
+
+### Changed
+
+- Behavior tightening: a `mount()` interrupted by `unmount()` now rejects with `CANCELLED`
+  instead of `RUNTIME_LOAD_FAILED`. Code that matched `RUNTIME_LOAD_FAILED` to detect an unmount
+  must handle `CANCELLED`. `destroy()` still rejects `INSTANCE_DESTROYED`; real load failures and
+  timeouts still reject `RUNTIME_LOAD_FAILED`.
+
 - Default wallet buttons to the official plain brand mark. Explicit button types remain supported.
 
 - Add COF semantic appearance rules, creation-time density/action layouts and default-on `managementEnabled`.

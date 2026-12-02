@@ -122,8 +122,9 @@ const defaultTransportFactory: TransportFactory = ({ checkoutId, hostOrigin }) =
  *
  * @param opts - Checkout parameters.
  * @returns A ready CheckoutInstance.
- * @throws reject CANCELLED (`signal` aborted before the instance resolved) / INVALID_OPTIONS (missing/blank/non-string checkoutClientSecret, before any iframe
- *         is created) / RUNTIME_LOAD_FAILED (handshake timeout) / PROTOCOL_UNSUPPORTED (no common major
+ * @throws reject CANCELLED (`signal` aborted before the instance resolved) / INVALID_OPTIONS
+ *         (missing/blank/non-string checkoutClientSecret, before any iframe is created) /
+ *         RUNTIME_LOAD_FAILED (handshake timeout) / PROTOCOL_UNSUPPORTED (no common major
  *         version) / or the initialize business error.
  * @example
  * const checkout = await createCheckout({
