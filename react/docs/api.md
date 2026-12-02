@@ -234,5 +234,5 @@ are intentionally not re-exported. `version` is the package version string.
 ### Keeping in sync with the JS SDK
 
 This table must be updated whenever the public API of `@sunbay/checkout-sdk-js` changes: add a
-row for every new capability and say how React exposes it. The full rule is in the repository
-`AGENTS.md`.
+row for every new capability and say how React exposes it. The full rule is in the repository-root
+`AGENTS.md`, section 7 ("JS ↔ React sync").

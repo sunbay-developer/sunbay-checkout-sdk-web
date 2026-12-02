@@ -96,8 +96,8 @@
 - `AGENTS.md`（总）：Web（protocol/js/react）分布、协议真源、workspace(pnpm) 开发流程、发版 + semver + PROTOCOL_MAJOR 约定、发布令牌 `SUNBAY_NPM_TOKEN` 注意事项、Native 由独立仓库维护的说明。
 - `protocol/AGENTS.md`：协议真源、导出入口、semver 契约纪律、构建(tsup)。
 - `js/AGENTS.md`：createCheckout 入口、依赖 protocol(workspace)、transport/iframe、构建产物(esm/cjs/iife)、测试。
-- `react/AGENTS.md`：占位。
-- 原则：react 现为空目录（仅 .gitkeep），只写「规划中/占位」，不编造内容。
+- `react/AGENTS.md`：占位（当时 react 为空目录；现已实现，见 `react/AGENTS.md` 与根 `AGENTS.md` §7）。
+- 原则：当时 react 为空目录（仅 .gitkeep），只写「规划中/占位」，不编造内容。
 - 注：原 `native/AGENTS.md` 随 `native/` 目录一并移出本仓库（Native SDK 独立仓库维护）。
 
 ### 任务 F：发布 `@sunbay/checkout-sdk-js@0.0.1`（本次会话未做，暂不发布）
