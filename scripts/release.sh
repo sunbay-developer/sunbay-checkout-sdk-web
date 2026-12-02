@@ -103,27 +103,54 @@ pnpm --filter @sunbay/checkout-sdk-js run test >/dev/null
 pnpm --filter @sunbay/checkout-sdk-react run test >/dev/null
 echo "    gates ok"
 
-# publish 单个 tarball 的函数：pnpm pack（替换 workspace:*）→ npm publish tarball（绕镜像+token）
-publish_pkg() {
+# 收集所有 tarball 路径；无论成功或失败（EXIT）都清理，绝不遗留 .tgz
+TARBALLS=()
+cleanup() {
+    local f
+    for f in ${TARBALLS[@]+"${TARBALLS[@]}"}; do rm -f "$f"; done
+}
+trap cleanup EXIT
+
+# pack_check_pkg：pnpm pack（替换 workspace:*）并校验 tarball；成功后把绝对路径追加到 TARBALLS。
+# 失败直接 exit（EXIT trap 会清理已收集的 tarball），此时尚未发布任何包。
+pack_check_pkg() {
     local dir="$1" name="$2"
-    pushd "$dir" >/dev/null
-    local tgz
-    tgz="$(pnpm pack 2>/dev/null | tail -1)"
-    # 校验 tarball 内 version 与 workspace 替换
-    local info
-    info="$(tar -xzOf "$tgz" package/package.json 2>/dev/null | node -e "
-const p=JSON.parse(require('fs').readFileSync(0));
-const dep={'@sunbay/checkout-sdk-js':p.dependencies?.['@sunbay/checkout-sdk-protocol'],'@sunbay/checkout-sdk-react':p.peerDependencies?.['@sunbay/checkout-sdk-js']};
-const label={'@sunbay/checkout-sdk-js':'protocol-dep','@sunbay/checkout-sdk-react':'js-peer'}[p.name];
-let out=p.version;
-if(label)out+=' | '+label+'='+(dep[p.name]||'(none)');
-const bad=['dependencies','peerDependencies','optionalDependencies'].some(k=>Object.values(p[k]||{}).some(v=>String(v).startsWith('workspace:')));
-console.log(out+(bad?' | WORKSPACE-LEFT':''));")"
-    echo "    $name tarball: $info"
-    if [[ "$info" == *"WORKSPACE-LEFT"* ]]; then
-        echo "错误: $name tarball 仍含未替换的 workspace: 依赖" >&2
-        rm -f "$tgz"; popd >/dev/null; exit 1
+    local out tgz
+    out="$(cd "$dir" && pnpm pack 2>/dev/null | tail -1)"
+    tgz="$ROOT/$dir/$(basename "$out")"
+    TARBALLS+=("$tgz")
+    if [[ ! -f "$tgz" ]]; then
+        echo "错误: $name pnpm pack 未产出 tarball" >&2
+        exit 1
     fi
+    # 校验 tarball 内 version 与内部依赖：js 的 protocol 依赖须为精确 $VERSION；
+    # react 对 js 的 peer 须为 ^$VERSION；缺失/workspace:/其他范围均失败
+    local info
+    info="$(tar -xzOf "$tgz" package/package.json | VERSION="$VERSION" node -e "
+const p=JSON.parse(require('fs').readFileSync(0));
+const V=process.env.VERSION;
+const spec={
+  '@sunbay/checkout-sdk-js':{label:'protocol-dep',val:p.dependencies?.['@sunbay/checkout-sdk-protocol'],want:V},
+  '@sunbay/checkout-sdk-react':{label:'js-peer',val:p.peerDependencies?.['@sunbay/checkout-sdk-js'],want:'^'+V}
+}[p.name];
+let out=p.version;
+let bad=p.version!==V;
+if(spec){out+=' | '+spec.label+'='+(spec.val??'(none)');if(spec.val!==spec.want)bad=true;}
+if(['dependencies','peerDependencies','optionalDependencies'].some(k=>Object.values(p[k]||{}).some(v=>String(v).startsWith('workspace:'))))bad=true;
+console.log(out+(bad?' | CHECK-FAILED':''));")" || {
+        echo "错误: $name tarball 无法读取/解析" >&2
+        exit 1
+    }
+    echo "    $name tarball: $info"
+    if [[ "$info" == *"CHECK-FAILED"* ]]; then
+        echo "错误: $name tarball 校验失败（版本不符、内部依赖缺失/范围不符或含 workspace:）；未发布任何包" >&2
+        exit 1
+    fi
+}
+
+# publish_tgz：npm publish 一个已校验的 tarball（绕镜像+token）
+publish_tgz() {
+    local tgz="$1" name="$2"
     # 仅在显式传入 --tag 时追加（默认 latest，行为不变）
     local tag_args=()
     [[ -n "$TAG" ]] && tag_args=(--tag "$TAG")
@@ -137,17 +164,19 @@ console.log(out+(bad?' | WORKSPACE-LEFT':''));")"
             --access public ${tag_args[@]+"${tag_args[@]}"} >/dev/null
         echo "    + 已发布 $name@$VERSION${TAG:+（dist-tag: ${TAG}）}"
     fi
-    rm -f "$tgz"
-    popd >/dev/null
 }
 
-# 4) 发布（protocol → js → react；后者依赖前者的已发布版本）
-echo "==> publish protocol"
-publish_pkg protocol "@sunbay/checkout-sdk-protocol"
-echo "==> publish js"
-publish_pkg js "@sunbay/checkout-sdk-js"
-echo "==> publish react"
-publish_pkg react "@sunbay/checkout-sdk-react"
+# 4) 阶段一：先 pack + 校验全部三包（任一失败则整体中止，尚未发布任何包）
+echo "==> pack + check（protocol → js → react）"
+pack_check_pkg protocol "@sunbay/checkout-sdk-protocol"
+pack_check_pkg js "@sunbay/checkout-sdk-js"
+pack_check_pkg react "@sunbay/checkout-sdk-react"
+
+# 5) 阶段二：按序发布（protocol → js → react；后者依赖前者的已发布版本）
+echo "==> publish（protocol → js → react）"
+publish_tgz "${TARBALLS[0]}" "@sunbay/checkout-sdk-protocol"
+publish_tgz "${TARBALLS[1]}" "@sunbay/checkout-sdk-js"
+publish_tgz "${TARBALLS[2]}" "@sunbay/checkout-sdk-react"
 
 echo ""
 if [[ "$DRY_RUN" == true ]]; then
