@@ -427,7 +427,7 @@ describe('CheckoutElement.mount lifecycle', () => {
         expect(el.getStatus()).toBe('ready');
     });
 
-    it('mount rejects when unmounted while loading and late ready is ignored', async () => {
+    it('mount interrupted by unmount rejects with CANCELLED and late ready is ignored', async () => {
         const transport = createMockTransport();
         const el = makeElement(transport);
         const container = makeContainer();
@@ -435,14 +435,14 @@ describe('CheckoutElement.mount lifecycle', () => {
         const un = el.unmount();
         await un;
         expect(box.state).toBe('rejected');
-        expect(box.value).toMatchObject({ code: ErrorCode.RUNTIME_LOAD_FAILED });
+        expect(box.value).toMatchObject({ code: ErrorCode.CANCELLED });
         expect(container.querySelector('iframe')).toBeNull();
         expect(vi.getTimerCount()).toBe(0);
         transport.emit('elementReady', { elementId: 'el_1' });
         expect(el.getStatus()).toBe('created');
     });
 
-    it('mount rejects with INSTANCE_DESTROYED when destroyed while loading', async () => {
+    it('mount interrupted by destroy still rejects with INSTANCE_DESTROYED', async () => {
         const transport = createMockTransport();
         const el = makeElement(transport);
         const box = track(el.mount(makeContainer()));

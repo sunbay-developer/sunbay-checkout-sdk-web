@@ -284,7 +284,7 @@ export class CheckoutElement {
      *
      * Failure modes: a hosted `loadError` / command failure rejects with that error; waiting longer
      * than `opts.timeoutMs` (default 30000ms) removes the iframe and rejects `RUNTIME_LOAD_FAILED`;
-     * calling `unmount()` while loading rejects with `RUNTIME_LOAD_FAILED` ("mount cancelled");
+     * calling `unmount()` while loading rejects with `CANCELLED` ("mount cancelled");
      * calling `destroy()` (or destroying the instance) while loading rejects `INSTANCE_DESTROYED`.
      * A late `elementReady` after any of these is ignored and never flips the status to ready.
      *
@@ -498,7 +498,7 @@ export class CheckoutElement {
         // Cancel an in-flight mount first so its promise rejects and a late elementReady is ignored.
         this.abortMount?.(
             makeError(
-                ErrorCode.RUNTIME_LOAD_FAILED,
+                ErrorCode.CANCELLED,
                 'Mount cancelled: the Element was unmounted while loading',
                 this.elementId
             )

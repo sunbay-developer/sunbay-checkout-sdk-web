@@ -93,6 +93,7 @@ the hosted origin, loads a hidden main iframe, awaits the runtime handshake
 The returned Promise **rejects** when:
 
 - the handshake times out → `RUNTIME_LOAD_FAILED`;
+- the `signal` option aborts before the instance resolves → `CANCELLED`;
 - there is no common protocol major version → `PROTOCOL_UNSUPPORTED`;
 - `initialize` fails (e.g. session load error) → the corresponding
   `CheckoutError`.
@@ -104,6 +105,7 @@ interface CreateCheckoutOptions {
     sessionId: string; // required — server-created session id
     checkoutClientSecret: string; // required — per-session secret returned by create-session
     customerAccessSecret?: string | null; // optional — enables saved cards (card on file)
+    signal?: AbortSignal; // optional — abort to cancel createCheckout (rejects CANCELLED)
     env?: Env; // 'dev' | 'test' | 'prod', default 'prod'
     hostOrigin?: string; // override the hosted origin (takes precedence over env)
     locale?: string; // e.g. 'en', 'zh'
@@ -119,6 +121,7 @@ interface CreateCheckoutOptions {
 | `sessionId`      | `string`             | yes      | Created by your backend; cannot be replaced for the instance's life.  |
 | `checkoutClientSecret` | `string`       | yes      | Per-session secret returned by `create-session` (for `embedded` sessions). Empty or non-string rejects with `INVALID_OPTIONS`. Pass it to the browser over an authenticated HTTPS response; never put it in a URL or write it to logs. |
 | `customerAccessSecret` | `string \| null` | no    | Customer grant credential for card on file (saved cards), issued by your backend for an authenticated end user (for example `create-session` with a `customerId`). Set once; create a new checkout to change it. `null`, empty or blank means not provided, so the `create-session` value can be passed through as is. Any other non-string rejects with `INVALID_OPTIONS`. Held in runtime memory only; never put it in a URL or write it to logs. See [`CardOnFileOptions`](#cardonfileoptions). |
+| `signal`         | `AbortSignal`        | no       | Cancels `createCheckout`. If it aborts before the instance resolves, the promise rejects with `CANCELLED` and the iframe and transport are torn down. An already-aborted signal rejects immediately without creating an iframe. |
 | `env`            | `Env`                | no       | Selects a built-in hosted origin. Defaults to `'prod'`.               |
 | `hostOrigin`     | `string`             | no       | Explicit origin (no trailing slash); overrides `env`. For local dev/tests. |
 | `locale`         | `string`             | no       | Falls back to the session's language, then `en`.                      |
@@ -365,7 +368,8 @@ unmount(): Promise<void>;
 
 Sends `destroyElement` and removes the iframe, but **keeps the handle and its
 configuration** so it can be remounted. Idempotent (a no-op if not mounted).
-**Throws** `INSTANCE_DESTROYED` if destroyed.
+**Throws** `INSTANCE_DESTROYED` if destroyed. If a `mount()` is still loading, it
+rejects with `CANCELLED` (a caller cancel, not a failure).
 
 ### `destroy()`
 
@@ -921,6 +925,7 @@ ErrorCode.VALIDATION_ERROR; // 'VALIDATION_ERROR'
 | `REQUEST_TIMEOUT`        | A protocol command timed out.                                                     | reject            |
 | `PAYMENT_FLOW_ERROR`     | An error in the payment flow (surfaced via a failed outcome or the `error` event). | — / event        |
 | `UNSUPPORTED_CAPABILITY` | An explicitly requested capability is not supported by the runtime.               | reject            |
+| `CANCELLED`              | The operation was cancelled by the caller (abort signal or unmount), not a failure. | reject          |
 
 > There is intentionally no generic `retryable` boolean. Use the specific `code`
 > to decide recovery, and never re-charge on a `pending` outcome. `message` is for

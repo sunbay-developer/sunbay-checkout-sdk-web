@@ -17,6 +17,8 @@ export const ErrorCode = {
     REQUEST_TIMEOUT: 'REQUEST_TIMEOUT',
     PAYMENT_FLOW_ERROR: 'PAYMENT_FLOW_ERROR',
     UNSUPPORTED_CAPABILITY: 'UNSUPPORTED_CAPABILITY',
+    /** The operation was cancelled by the caller (abort signal or unmount), not a failure. */
+    CANCELLED: 'CANCELLED',
 } as const;
 
 /** Error code literal union type. */

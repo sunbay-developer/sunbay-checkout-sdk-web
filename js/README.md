@@ -38,6 +38,7 @@ const outcome = await checkout.confirm();
 | `sessionId` | Required. Server-created session id. |
 | `checkoutClientSecret` | Required. Returned by your backend's `create-session` when `sessionType` is `'embedded'`. Pass it to the browser over an authenticated HTTPS response only; never put it in a URL or write it to logs. A missing, blank or non-string value rejects with `INVALID_OPTIONS`. |
 | `customerAccessSecret` | Optional. Enables saved cards in the `card` Element for an authenticated end user (returned by your backend, for example when `create-session` is called with a `customerId`). Set once; create a new checkout to change it. Never put it in a URL or write it to logs. `null` or blank means not provided, so you can pass the `create-session` value through. Control the behavior with the `card` Element option `cardOnFile: { enabled?, saveByDefault? }` (fixed at creation; recreate the Element to change it). The session must be created with `supportStoreCard: true`. |
+| `signal` | Optional `AbortSignal`. Aborting before the instance resolves rejects `createCheckout` with `CANCELLED` and tears down the iframe and transport. An already-aborted signal rejects without creating an iframe. `CANCELLED` is a caller-initiated cancel, not a failure. |
 | `env` | `'dev' \| 'test' \| 'prod'` (default `'prod'`). Selects the hosted origin. |
 | `hostOrigin` | Overrides the hosted origin (takes precedence over `env`), e.g. `http://localhost:3000`. |
 | `locale` | UI locale, e.g. `'en-US'`, `'zh-CN'`. |
@@ -187,6 +188,7 @@ challenges: it only emits the event. Your page must handle the action.
 
 - `confirm()` resolves only terminal outcomes or the watchdog `pending` (see above); the
   slot is held until terminal or `destroy()`.
+- `mount()` interrupted by `unmount()` rejects with `CANCELLED`; `destroy()` rejects with `INSTANCE_DESTROYED`.
 - `mount()` has a timeout (`timeoutMs`, default 30 s) and cancellation semantics.
 - `on()` is typed per event name; `element.on` is scoped to its `elementId`.
 - Hosted pages are loaded from `/embed/sdk/*`; deploy the runtime first.

@@ -130,6 +130,10 @@ describe('protocol error codes', () => {
         expect(ErrorCode.CHECKOUT_BUSY).toBe('CHECKOUT_BUSY');
     });
 
+    it('exposes the CANCELLED error code', () => {
+        expect(ErrorCode.CANCELLED).toBe('CANCELLED');
+    });
+
     it('all error code constants exist and are self-equal', () => {
         const codes = [
             'INVALID_OPTIONS',
@@ -143,6 +147,7 @@ describe('protocol error codes', () => {
             'REQUEST_TIMEOUT',
             'PAYMENT_FLOW_ERROR',
             'UNSUPPORTED_CAPABILITY',
+            'CANCELLED',
         ] as const;
         for (const c of codes) {
             expect(ErrorCode[c]).toBe(c);
