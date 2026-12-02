@@ -18,3 +18,20 @@ export { useCheckout } from './hooks/useCheckout';
 export type { UseCheckoutResult } from './hooks/useCheckout';
 export { useCheckoutEvent } from './hooks/useCheckoutEvent';
 export type { InstanceEventName } from './hooks/useCheckoutEvent';
+export {
+    CardElement,
+    CardNumberElement,
+    CardExpiryElement,
+    CardCvcElement,
+    AddressElement,
+    ExpressCheckoutElement,
+} from './elements';
+export type {
+    CardElementProps,
+    CardNumberElementProps,
+    CardExpiryElementProps,
+    CardCvcElementProps,
+    AddressElementProps,
+    ExpressCheckoutElementProps,
+} from './elements';
+export type { ElementProps } from './elements/createElementComponent';

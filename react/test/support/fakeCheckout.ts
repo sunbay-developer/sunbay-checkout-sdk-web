@@ -3,8 +3,31 @@ import type { Mock } from 'vitest';
 
 type Handler = (payload: unknown) => void;
 
+export interface FakeElement {
+    type: string;
+    options: unknown;
+    mount: Mock;
+    unmount: Mock;
+    destroy: Mock;
+    update: Mock;
+    on: Mock;
+    off: Mock;
+    getState: Mock;
+    getStatus: Mock;
+    getAvailableWallets: Mock;
+    /** Handlers registered through `on` (per event). */
+    handlers: Map<string, Set<Handler>>;
+    /** Deliver an event to every handler registered on this element. */
+    emit(event: string, payload?: unknown): void;
+    /** Settle the promise returned by the latest `mount` call. */
+    resolveMount(): void;
+    rejectMount(err: unknown): void;
+}
+
 export interface FakeInstance {
     create: Mock;
+    /** Every element made by `create`, in order. */
+    elements: FakeElement[];
     confirm: Mock;
     on: Mock;
     off: Mock;
@@ -57,15 +80,58 @@ export function mockModule(actual: Record<string, unknown>): Record<string, unkn
     };
 }
 
+function createElement(type: string, options: unknown): FakeElement {
+    const handlers = new Map<string, Set<Handler>>();
+    let settle: { resolve: () => void; reject: (e: unknown) => void } | null = null;
+    const element: FakeElement = {
+        type,
+        options,
+        handlers,
+        mount: vi.fn(
+            () =>
+                new Promise<void>((resolve, reject) => {
+                    settle = { resolve, reject };
+                }),
+        ),
+        unmount: vi.fn(() => Promise.resolve()),
+        destroy: vi.fn(),
+        update: vi.fn(() => Promise.resolve()),
+        on: vi.fn((event: string, handler: Handler) => {
+            if (!handlers.has(event)) {
+                handlers.set(event, new Set());
+            }
+            handlers.get(event)!.add(handler);
+        }),
+        off: vi.fn((event: string, handler: Handler) => {
+            handlers.get(event)?.delete(handler);
+        }),
+        getState: vi.fn(),
+        getStatus: vi.fn(() => 'created'),
+        getAvailableWallets: vi.fn(() => ({ applePay: false, googlePay: false })),
+        emit: (event, payload) => {
+            handlers.get(event)?.forEach((h) => h(payload));
+        },
+        resolveMount: () => settle?.resolve(),
+        rejectMount: (err) => settle?.reject(err),
+    };
+    return element;
+}
+
 export function createFakeCheckout(): FakeCheckout {
     const calls: PendingCall[] = [];
 
     const createInstance = (): FakeInstance => {
         const handlers = new Map<string, Set<Handler>>();
         let replayed = false;
-        return {
+        const elements: FakeElement[] = [];
+        const self: FakeInstance = {
             handlers,
-            create: vi.fn(),
+            elements,
+            create: vi.fn((type: string, options?: unknown) => {
+                const element = createElement(type, options);
+                elements.push(element);
+                return element;
+            }),
             confirm: vi.fn(),
             on: vi.fn((event: string, handler: Handler) => {
                 if (!handlers.has(event)) {
@@ -83,6 +149,7 @@ export function createFakeCheckout(): FakeCheckout {
             updateCheckout: vi.fn(() => Promise.resolve()),
             destroy: vi.fn(),
         };
+        return self;
     };
 
     const instance = createInstance();
