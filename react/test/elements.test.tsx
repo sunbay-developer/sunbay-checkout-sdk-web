@@ -419,6 +419,32 @@ describe('Element components', () => {
         expect(onLoadError).toHaveBeenCalledWith(error);
     });
 
+    it('a later loadError with a different errorId is reported; a repeated errorId is not', async () => {
+        const onLoadError = vi.fn();
+        await renderReady(<CardElement onLoadError={onLoadError} />);
+        const element = fake.instance.elements[0];
+        const e1 = { code: 'RUNTIME_LOAD_FAILED', category: 'runtime', message: 'm', errorId: 'e1' };
+        const e2 = { code: 'RUNTIME_LOAD_FAILED', category: 'runtime', message: 'm', errorId: 'e2' };
+        act(() => element.emit('loadError', { elementId: 'x', error: e1 }));
+        element.rejectMount(e1);
+        await flush();
+        act(() => element.emit('loadError', { elementId: 'x', error: { ...e1 } }));
+        act(() => element.emit('loadError', { elementId: 'x', error: e2 }));
+        expect(onLoadError.mock.calls).toEqual([[e1], [e2]]);
+    });
+
+    it('a mount rejection that mirrors an already reported loadError is not reported again, even with its own errorId', async () => {
+        const onLoadError = vi.fn();
+        await renderReady(<CardElement onLoadError={onLoadError} />);
+        const element = fake.instance.elements[0];
+        const e1 = { code: 'RUNTIME_LOAD_FAILED', category: 'runtime', message: 'm', errorId: 'e1' };
+        act(() => element.emit('loadError', { elementId: 'x', error: e1 }));
+        // js builds a fallback error (new errorId) when the loadError payload has none.
+        element.rejectMount({ ...e1, errorId: 'fallback' });
+        await flush();
+        expect(onLoadError).toHaveBeenCalledTimes(1);
+    });
+
     it('reports a mount rejection through onLoadError', async () => {
         const onLoadError = vi.fn();
         await renderReady(<CardElement onLoadError={onLoadError} />);

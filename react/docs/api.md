@@ -186,7 +186,8 @@ never stays out of date. In development it also logs a console warning with the 
 | --- | --- |
 | `mount()` rejects (`INVALID_OPTIONS`, `RUNTIME_LOAD_FAILED`, `ELEMENT_CONFLICT`, ...) | Called with the `CheckoutError`. |
 | The Element emits `loadError` | Called with the event error. |
-| Both of the above for the same Element | Called once. |
+| Both of the above for the same failure | Called once (the `mount()` rejection mirrors the event). |
+| A later `loadError` with a different `errorId` | Called again. The same `errorId` is never reported twice. |
 | `CANCELLED` or `INSTANCE_DESTROYED` while unmounting or destroying | Not called. |
 
 `ELEMENT_CONFLICT` (a second singleton Element of the same kind) is reported through

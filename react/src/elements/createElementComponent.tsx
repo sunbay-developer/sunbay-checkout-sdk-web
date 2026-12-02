@@ -97,12 +97,31 @@ export function createElementComponent(type: ElementType, displayName: string) {
                 return;
             }
             let cancelled = false;
-            let reported = false;
-            const report = (error: CheckoutError) => {
-                if (cancelled || reported) {
+            // De-duplication of onLoadError: each distinct error (by errorId, or by identity when it
+            // has none) is reported once, and the mount rejection is skipped when it mirrors a
+            // loadError event that was already reported.
+            const reportedIds = new Set<string>();
+            const reportedErrors = new WeakSet<object>();
+            let loadErrorReported = false;
+            const report = (error: CheckoutError, source: 'create' | 'event' | 'mount') => {
+                if (cancelled || (source === 'mount' && loadErrorReported)) {
                     return;
                 }
-                reported = true;
+                const errorId = (error as { errorId?: unknown } | null)?.errorId;
+                if (typeof errorId === 'string') {
+                    if (reportedIds.has(errorId)) {
+                        return;
+                    }
+                    reportedIds.add(errorId);
+                } else if (error !== null && typeof error === 'object') {
+                    if (reportedErrors.has(error)) {
+                        return;
+                    }
+                    reportedErrors.add(error);
+                }
+                if (source === 'event') {
+                    loadErrorReported = true;
+                }
                 if (codeOf(error) === ErrorCode.ELEMENT_CONFLICT && isDevelopment) {
                     console.error(
                         `[checkout-sdk-react] <${displayName}> could not be created (code: ELEMENT_CONFLICT). ` +
@@ -116,7 +135,7 @@ export function createElementComponent(type: ElementType, displayName: string) {
             try {
                 element = checkout.create(type, propsRef.current.options as ElementOptions | undefined);
             } catch (error) {
-                report(error as CheckoutError);
+                report(error as CheckoutError, 'create');
                 return;
             }
             appliedRef.current = { ...(propsRef.current.options ?? {}) };
@@ -128,7 +147,7 @@ export function createElementComponent(type: ElementType, displayName: string) {
             element.on('change', (e) => propsRef.current.onChange?.(e));
             element.on('focus', (e) => propsRef.current.onFocus?.(e));
             element.on('blur', (e) => propsRef.current.onBlur?.(e));
-            element.on('loadError', (e) => report(e.error));
+            element.on('loadError', (e) => report(e.error, 'event'));
             if (type === 'expressCheckout') {
                 element.on('expressAvailabilityChange', (e) =>
                     propsRef.current.onAvailabilityChange?.(e.availableWallets),
@@ -140,7 +159,7 @@ export function createElementComponent(type: ElementType, displayName: string) {
                 if (code === ErrorCode.CANCELLED || code === ErrorCode.INSTANCE_DESTROYED) {
                     return;
                 }
-                report(error as CheckoutError);
+                report(error as CheckoutError, 'mount');
             });
 
             return () => {
