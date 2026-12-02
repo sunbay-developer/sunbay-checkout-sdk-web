@@ -55,7 +55,7 @@ function useCheckout(): UseCheckoutResult;
 
 interface UseCheckoutResult {
     checkout: CheckoutInstance | null; // null until ready
-    status: 'loading' | 'ready' | 'error' | 'destroyed';
+    status: CheckoutStatus; // 'loading' | 'ready' | 'error'
     error: CheckoutError | null;
 }
 ```

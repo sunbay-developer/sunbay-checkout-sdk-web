@@ -87,7 +87,7 @@ const { checkout, status, error } = useCheckout();
 ```
 
 - `checkout`: `CheckoutInstance | null`。`null` 表示尚未就绪。需要底层能力（`getSession`、`refresh`、`getPaymentStatus`、`on`）的商户直接用它。
-- `status`: `'loading' | 'ready' | 'error' | 'destroyed'`。
+- `status`: `'loading' | 'ready' | 'error'`（不含 `'destroyed'`：Provider 卸载后不再有可观察的状态，首次发布前已移除）。
 - `error`: `CheckoutError | null`。
 - Provider 之外调用 `useCheckout` 抛出清晰的英文错误信息（和 Stripe 行为一致）。
 

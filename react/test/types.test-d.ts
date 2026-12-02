@@ -2,6 +2,7 @@ import { describe, expectTypeOf, it } from 'vitest';
 import type { ComponentProps } from 'react';
 import type {
     AddressElementOptions,
+    CheckoutStatus,
     CheckoutError,
     ConfirmOptions,
     PaymentOutcome,
@@ -50,5 +51,9 @@ describe('public types', () => {
         useCheckoutEvent('paymentStateChange', (e) => expectTypeOf(e).toEqualTypeOf<PaymentStateChangeEvent>());
         // @ts-expect-error element-level events are not instance events
         useCheckoutEvent('change', () => undefined);
+    });
+
+    it('CheckoutStatus has no unreachable members', () => {
+        expectTypeOf<CheckoutStatus>().toEqualTypeOf<'loading' | 'ready' | 'error'>();
     });
 });

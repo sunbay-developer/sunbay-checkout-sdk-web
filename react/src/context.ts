@@ -2,7 +2,7 @@ import { createContext } from 'react';
 import type { CheckoutError, CheckoutInstance, WarningEvent } from '@sunbay/checkout-sdk-js';
 
 /** Lifecycle status of the checkout instance owned by `CheckoutProvider`. */
-export type CheckoutStatus = 'loading' | 'ready' | 'error' | 'destroyed';
+export type CheckoutStatus = 'loading' | 'ready' | 'error';
 
 /** Value shared by `CheckoutProvider` with hooks and Element components (internal). */
 export interface CheckoutContextValue {
