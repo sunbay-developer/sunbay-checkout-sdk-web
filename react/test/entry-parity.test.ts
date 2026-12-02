@@ -38,7 +38,8 @@ function exportNames(entry: string): string[] {
     return checker.getExportsOfModule(moduleSymbol).map((s) => s.getName());
 }
 
-describe('react entry re-exports the js public surface', () => {
+// Building a TypeScript program for both entries takes a few seconds.
+describe('react entry re-exports the js public surface', { timeout: 30_000 }, () => {
     const jsEntry = resolve(process.cwd(), '../js/src/index.ts');
     const reactEntry = resolve(process.cwd(), 'src/index.ts');
 
