@@ -169,8 +169,14 @@ pnpm --filter @sunbay/checkout-sdk-react run test:coverage
     fields, commands, events, or error-code semantics) → **bump major** and bump
     `PROTOCOL_MAJOR` in sync; the runtime handshake rejects incompatible peers.
   - Backward-compatible additions → minor; fixes/docs → patch.
-  - During the early 0.0.x phase, a lockstep patch bump is enough; runtime
-    compatibility is ultimately decided by the handshake `PROTOCOL_MAJOR`.
+  - Backward-compatible additions bump the minor, even before 1.0. The next release after
+    the `feature/react-sdk` branch must be at least **0.5.0**: it adds js `signal`,
+    `CANCELLED`, the unmount behavior change and the new react package. Runtime compatibility
+    is ultimately decided by the handshake `PROTOCOL_MAJOR`.
+  - `scripts/release.sh` refuses a target version that is not greater than the latest
+    published `protocol` or `js` version (checked with `npm view` against the official
+    registry; an unpublished `react` is fine). `--skip-version-check` skips only that
+    network check (for offline dry runs); never use it for a real release.
 - **Publishing token**: environment variable `SUNBAY_NPM_TOKEN` (granular token,
   Read and write + Bypass 2FA). **Never print, commit, or write the token value
   into the repo/logs.** The script passes it via the command-line
@@ -283,6 +289,17 @@ A failing parity test or export-surface test must not be merged.
 - `UPDATABLE_OPTION_KEYS` (`react/src/elements/updatableOptions.ts`) mirrors the `updateElement`
   whitelist of the hosted runtime (`src/sdk-runtime/Orchestrator.ts` in checkout-hosted).
 - `react/scripts/check-dist.mjs` (runs at the end of the react build) validates the built output.
+- Options drift guard: `CREATE_OPTION_KINDS` in `react/src/internal/parity.ts` classifies every
+  key of js `CreateCheckoutOptions` (identity / updatable / creationOnly / internal). A new js
+  option fails `react` `tsc` until classified, and the Provider derives its identity and update
+  key lists from this table.
+- Entry re-export guard: `react/test/entry-parity.test.ts` fails when the js entry exports a name
+  (value or type) that the react entry neither re-exports nor lists in its explicit exclusion
+  list (`TransportFactory`, `InstanceTransport`, `ElementTransport`, `CheckoutInstanceOptions`,
+  `CheckoutElementOptions`, `createCheckout`, `version`).
+- `react/scripts/check-env-replace.mjs` (build) proves bundlers can drop the dev-only warnings,
+  and `react/scripts/check-types-matrix.mjs` (`test:types-matrix`, part of `test:matrix`)
+  compiles the built `.d.ts` against `@types/react` 16 to 19.
 
 ### Reverse rule (hosted runtime)
 

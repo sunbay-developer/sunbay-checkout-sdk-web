@@ -14,6 +14,8 @@ import type {
 import { CheckoutContext } from './context';
 import type { CheckoutContextValue, CheckoutStatus } from './context';
 import { isDevelopment } from './internal/env';
+import { IDENTITY_KEYS, UPDATABLE_KEYS } from './internal/parity';
+import type { UpdatableKey } from './internal/parity';
 import { structuralEqual } from './internal/structuralEqual';
 
 /** Options accepted by the Provider: everything `createCheckout` takes except internals. */
@@ -42,27 +44,19 @@ interface ProviderState {
     error: CheckoutError | null;
 }
 
-type UpdateKey = 'locale' | 'appearance' | 'billingAddress' | 'shippingAddress';
-const UPDATE_KEYS: UpdateKey[] = ['locale', 'appearance', 'billingAddress', 'shippingAddress'];
+type UpdateKey = UpdatableKey;
 
 function identityKey(o: CheckoutProviderOptions): string {
     // Only used for equality; never rendered or logged.
-    return JSON.stringify([
-        o.sessionId,
-        o.checkoutClientSecret,
-        o.customerAccessSecret ?? null,
-        o.env ?? null,
-        o.hostOrigin ?? null,
-    ]);
+    return JSON.stringify(IDENTITY_KEYS.map((k) => o[k] ?? null));
 }
 
 function pickUpdatable(o: CheckoutProviderOptions): Partial<Pick<CheckoutProviderOptions, UpdateKey>> {
-    return {
-        locale: o.locale,
-        appearance: o.appearance,
-        billingAddress: o.billingAddress,
-        shippingAddress: o.shippingAddress,
-    };
+    const picked: Record<string, unknown> = {};
+    UPDATABLE_KEYS.forEach((k) => {
+        picked[k] = o[k];
+    });
+    return picked as Partial<Pick<CheckoutProviderOptions, UpdateKey>>;
 }
 
 /**
@@ -186,7 +180,7 @@ export function CheckoutProvider(props: CheckoutProviderProps): ReactElement {
         const patch: Partial<Pick<CheckoutProviderOptions, UpdateKey>> = {};
         const sent: UpdateKey[] = [];
         let advanced = false;
-        for (const k of UPDATE_KEYS) {
+        for (const k of UPDATABLE_KEYS) {
             if (!structuralEqual(appliedRef.current[k], next[k])) {
                 advanced = true;
                 // A value that became undefined has nothing to send (JSON would drop it).
