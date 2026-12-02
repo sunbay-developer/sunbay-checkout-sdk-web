@@ -18,7 +18,7 @@ JS SDK（`@sunbay/checkout-sdk-js`，当前 0.4.0）已基本稳定。React 商�
 目标
 - 新包 `@sunbay/checkout-sdk-react`，位于 `sdk/web/react/`，加入 pnpm workspace。
 - 覆盖 JS SDK 当前全部公开能力（见 §5 能力映射表），不遗漏。
-- 兼容 React `>=16.8 <20`。
+- 兼容 React `>=16.9.0 <20.0.0`。
 - 完整的类型定义，ESM + CJS 双产物，tree-shakable。
 - 完整测试（见 §8）。
 - 文档：`react/README.md`、`react/docs/api.md`、迁移/接入指南。
