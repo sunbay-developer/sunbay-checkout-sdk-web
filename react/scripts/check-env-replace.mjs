@@ -51,7 +51,13 @@ async function fold(text) {
     return output[0].code;
 }
 
-readFileSync(entry); // fail early with a clear error when dist is missing
+// esbuild also replaces `process?.env?.NODE_ENV`, but webpack's DefinePlugin does not: require the
+// plain member expression in the shipped code so every bundler can replace it.
+const shipped = readFileSync(entry, 'utf8');
+if (/process\?\./.test(shipped) || /\?\.\s*NODE_ENV/.test(shipped) || !shipped.includes('process.env.NODE_ENV')) {
+    console.error('check-env-replace: dist must read NODE_ENV as `process.env.NODE_ENV` (no optional chaining)');
+    process.exit(1);
+}
 let prod;
 let dev;
 try {
