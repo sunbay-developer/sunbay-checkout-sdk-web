@@ -3,7 +3,7 @@
 /** @jsxFrag React.Fragment */
 import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { createCheckout, ErrorCode } from '@sunbay/checkout-sdk-js';
 import type {
     CheckoutError,
@@ -73,7 +73,7 @@ function pickUpdatable(o: CheckoutProviderOptions): Partial<Pick<CheckoutProvide
 /**
  * Creates a checkout instance for the given options and shares it with the tree below.
  */
-export function CheckoutProvider(props: CheckoutProviderProps) {
+export function CheckoutProvider(props: CheckoutProviderProps): ReactElement {
     const { options, children } = props;
     const key = identityKey(options);
 
