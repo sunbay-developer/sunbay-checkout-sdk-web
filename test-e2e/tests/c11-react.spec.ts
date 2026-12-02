@@ -1,6 +1,6 @@
 /**
  * C11 — React SDK (@sunbay/checkout-sdk-react) on a real hosted runtime.
- * See ../test-cases.md §12. The merchant page is a React app (harness/react-app.tsx) built
+ * See ../test-cases.md §8b. The merchant page is a React app (harness/react-app.tsx) built
  * with CheckoutProvider + Element components. Card entry goes directly into the hosted field
  * iframes (SDK-bypassing); the merchant page, harness state and messages must never see it.
  */
@@ -42,6 +42,14 @@ async function openReact(page: Page, query: string): Promise<void> {
             }
         });
     }, HOSTED_ORIGIN);
+    // Fail fast with a clear message when the React bundle is missing (globalSetup builds it).
+    const bundle = await page.request.get(`${HARNESS_ORIGIN}/harness/react.mjs`);
+    if (!bundle.ok()) {
+        throw new Error(
+            `React harness bundle /harness/react.mjs returned HTTP ${bundle.status()}: ` +
+                'run `pnpm run build` at the repo root, then `pnpm --filter @sunbay/checkout-sdk-e2e run build:react-harness`.'
+        );
+    }
     const requests: string[] = [];
     topRequests.set(page, requests);
     page.on('request', (req) => {
@@ -93,8 +101,13 @@ async function fillCard(page: Page): Promise<void> {
     await fillCardAcrossIframes(page, SPLIT_SLOTS, SANDBOX_CARD_DEFAULT);
 }
 
-/** PCI scan over everything the merchant context can observe. */
-async function assertNoCardInMerchantContext(page: Page, card: SandboxCard): Promise<void> {
+/** What the merchant (top-frame) context can observe, as text haystacks plus input values. */
+interface MerchantObservation {
+    values: string[];
+    sources: Record<string, string>;
+}
+
+async function observeMerchantContext(page: Page): Promise<MerchantObservation> {
     const dom = await page.evaluate(() => {
         const values = Array.from(document.querySelectorAll('input, textarea')).map(
             (el) => (el as HTMLInputElement).value
@@ -112,31 +125,50 @@ async function assertNoCardInMerchantContext(page: Page, card: SandboxCard): Pro
             messages: (w.__e2eMessages as string[]).join('\n'),
         };
     });
-    // The merchant page has no inputs of its own: card fields live in cross-origin iframes.
-    expect(dom.values, 'merchant page must not contain any input value').toEqual([]);
-    const yy = card.expiryYear.slice(2);
-    const sources: Record<string, string> = {
-        'merchant DOM': dom.html,
-        'harness state': dom.harness,
-        'window messages': dom.messages,
-        'merchant network requests': (topRequests.get(page) ?? []).join('\n'),
+    return {
+        values: dom.values,
+        sources: {
+            'merchant DOM': dom.html,
+            'harness state': dom.harness,
+            'window messages': dom.messages,
+            'merchant network requests': (topRequests.get(page) ?? []).join('\n'),
+        },
     };
-    for (const [label, haystack] of Object.entries(sources)) {
-        expect(haystack, `card number in ${label}`).not.toContain(card.cardNumber);
+}
+
+/**
+ * Pure scan: returns one violation string per card value found in the merchant observation.
+ * Limitation: the CVV check only matches a quoted value or a `cvv|cvc|securityCode` key next to
+ * the value, because a bare 3-digit number is too common to flag without false positives.
+ */
+function findCardViolations(obs: MerchantObservation, card: SandboxCard): string[] {
+    const violations: string[] = [];
+    if (obs.values.length > 0) violations.push(`merchant page has input values (${obs.values.length})`);
+    const yy = card.expiryYear.slice(2);
+    for (const [label, haystack] of Object.entries(obs.sources)) {
+        if (haystack.includes(card.cardNumber)) violations.push(`card number in ${label}`);
         for (let i = 0; i + 8 <= card.cardNumber.length; i++) {
-            expect(haystack, `PAN chunk in ${label}`).not.toContain(card.cardNumber.slice(i, i + 8));
+            if (haystack.includes(card.cardNumber.slice(i, i + 8))) violations.push(`PAN chunk @${i} in ${label}`);
         }
-        expect(haystack, `CVV in ${label}`).not.toContain(`"${card.cvv}"`);
-        expect(haystack, `CVV in ${label}`).not.toMatch(
-            new RegExp(`(cvv|cvc|securityCode)[\\\\"'\\s]*[:=][\\\\"'\\s]*${card.cvv}`, 'i')
-        );
+        if (haystack.includes(`"${card.cvv}"`)) violations.push(`quoted CVV in ${label}`);
+        if (new RegExp(`(cvv|cvc|securityCode)[\\\\"'\\s]*[:=][\\\\"'\\s]*${card.cvv}`, 'i').test(haystack)) {
+            violations.push(`keyed CVV in ${label}`);
+        }
         for (const exp of [`${card.expiryMonth}/${yy}`, `${card.expiryMonth} / ${yy}`, `${card.expiryMonth}/${card.expiryYear}`]) {
-            expect(haystack, `expiry ${exp} in ${label}`).not.toContain(exp);
+            if (haystack.includes(exp)) violations.push(`expiry ${exp} in ${label}`);
         }
     }
+    return violations;
+}
+
+/** PCI scan over everything the merchant context can observe. */
+async function assertNoCardInMerchantContext(page: Page, card: SandboxCard): Promise<void> {
+    expect(findCardViolations(await observeMerchantContext(page), card), 'card values visible to merchant').toEqual([]);
 }
 
 test.beforeEach(async () => {
+    // The scan self-check needs only the page, not a session.
+    if (test.info().title.includes('scan self-check')) return;
     const health = await getHealth();
     test.skip(!health.hasCredentials, 'requires sandbox credentials (test-e2e/.env.local)');
 });
@@ -189,6 +221,7 @@ test('C11-05 appearance change updates iframes without remount @p1 @c11', async 
     await waitForElementsReady(page, ['r-card']);
     const iframe = page.locator('#r-card iframe').first();
     await iframe.evaluate((el) => el.setAttribute('data-e2e-marker', 'same-node'));
+    const srcBefore = await iframe.getAttribute('src');
     const readyBefore = (await events(page)).filter((e) => e.name === 'elementReady').length;
 
     await page.evaluate(() => {
@@ -205,6 +238,7 @@ test('C11-05 appearance change updates iframes without remount @p1 @c11', async 
     // Same iframe node, still exactly one, and no second elementReady (no remount).
     expect(await page.locator('#r-card iframe[data-e2e-marker="same-node"]').count()).toBe(1);
     expect(await slotIframeCount(page, '#r-card')).toBe(1);
+    expect(await page.locator('#r-card iframe').first().getAttribute('src'), 'iframe src unchanged').toBe(srcBefore);
     expect((await events(page)).filter((e) => e.name === 'elementReady').length).toBe(readyBefore);
 });
 
@@ -260,13 +294,54 @@ test('C11-07 PCI: no card value in the merchant page DOM or messages @p0 @c11', 
     await assertNoCardInMerchantContext(page, SANDBOX_CARD_DEFAULT);
 });
 
+test('C11-07 PCI scan self-check: the scan detects an injected card value @p0 @c11', async ({ page }) => {
+    // Positive control: the only place a card value is deliberately put in the merchant page.
+    // It is removed before the real scan runs.
+    await openReact(page, 'layout=card');
+    const card = SANDBOX_CARD_DEFAULT;
+    await page.evaluate((pan) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const w = window as any;
+        const node = document.createElement('div');
+        node.id = 'e2e-pci-control';
+        node.textContent = pan;
+        document.body.appendChild(node);
+        window.postMessage({ control: pan }, '*');
+    }, card.cardNumber);
+    // postMessage is async: wait until the recorder saw it.
+    await page.waitForFunction(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        () => ((window as any).__e2eMessages as string[]).some((m) => m.includes('control')),
+        undefined,
+        { timeout: 5_000 }
+    );
+    const injected = findCardViolations(await observeMerchantContext(page), card);
+    expect(injected.some((v) => v.includes('merchant DOM')), injected.join('; ')).toBe(true);
+    expect(injected.some((v) => v.includes('window messages')), injected.join('; ')).toBe(true);
+
+    // Remove the control (node and recorded message), then the real scan must be clean.
+    await page.evaluate(() => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const w = window as any;
+        document.getElementById('e2e-pci-control')?.remove();
+        w.__e2eMessages = (w.__e2eMessages as string[]).filter((m) => !m.includes('control'));
+    });
+    expect(findCardViolations(await observeMerchantContext(page), card)).toEqual([]);
+});
+
 test('C11-08 Strict Mode renders exactly one main iframe and no leaks @p0 @c11', async ({ page }) => {
     await openReact(page, 'layout=card&strict=1');
     await waitForElementsReady(page, ['r-card']);
-    // Let any stray double-mount settle, then count every iframe on the page.
-    await page.waitForTimeout(1_500);
-    expect(await slotIframeCount(page, '#r-card')).toBe(1);
-    expect(await page.locator('iframe').count(), 'no extra iframes anywhere').toBe(1);
+    // Sample for ~1.5 s so a stray double mount cannot slip between checks. Healthy state: one
+    // hidden main iframe (appended to body by the SDK) plus one card iframe, two in total.
+    const MAIN = 'iframe[src*="/embed/sdk/main"]';
+    const deadline = Date.now() + 1_500;
+    do {
+        expect(await page.locator(MAIN).count(), 'exactly one main iframe').toBe(1);
+        expect(await slotIframeCount(page, '#r-card'), 'exactly one card iframe').toBe(1);
+        expect(await page.locator('iframe').count(), 'main + card, nothing else').toBe(2);
+        await page.waitForTimeout(150);
+    } while (Date.now() < deadline);
 
     // Unmounting the tree must destroy the checkout and remove every iframe (no leak).
     await page.evaluate(() => {

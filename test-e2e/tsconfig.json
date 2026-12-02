@@ -12,5 +12,5 @@
         "jsx": "react",
         "types": ["node", "@playwright/test"]
     },
-    "include": ["tests", "support", "fixtures", "harness/*.tsx", "playwright.config.ts"]
+    "include": ["tests", "support", "fixtures", "harness/*.tsx", "harness/*.d.mts", "playwright.config.ts"]
 }

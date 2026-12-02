@@ -531,7 +531,7 @@ has boolean `applePay` / `googlePay`; it does not require a wallet to be availab
 
 ### C11-05 appearance change updates iframes without remount (P1)
 `layout=card`, then `setAppearance({ colorScheme: 'dark' })` (new Provider `options.appearance`):
-the frame's `<html>` gets `dark`, the same iframe node is still there (marker attribute), and no
+the frame's `<html>` gets `dark`, the same iframe node (marker attribute) with the same `src` is still there, and no
 second elementReady fires.
 
 ### C11-06 useConfirm succeeds with the Dev test card (P0)
@@ -544,9 +544,14 @@ After card entry (and again after a confirm attempt): the merchant page has no i
 page HTML, the harness state (events, status, error), every `message` the window received and the
 top-frame network requests contain no PAN (or 8-digit chunk), CVV or expiry string.
 
+The scan has a self-check (needs no session): it injects the test PAN into the DOM and a
+`postMessage`, asserts the scan reports both, removes them, and asserts the real scan is clean.
+The CVV check only matches a quoted value or a `cvv|cvc|securityCode` key next to it.
+
 ### C11-08 Strict Mode renders exactly one main iframe and no leaks (P0)
-`layout=card&strict=1`: after the Strict Mode double effects settle there is exactly one iframe on
-the page (inside `#r-card`); unmounting the React root removes every iframe, without `error` /
+`layout=card&strict=1`: sampled for ~1.5 s, there is exactly one hidden main iframe
+(`/embed/sdk/main`, appended to `body` by the SDK) and exactly one card iframe in `#r-card`, two
+iframes in total; unmounting the React root removes every iframe, without `error` /
 `loadError`.
 
 ## 9. Coverage map (case -> SDK capability)

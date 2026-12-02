@@ -5,7 +5,7 @@
     "description": "Real-device (Playwright) e2e test suite for the Checkout Web SDK. Not published.",
     "type": "module",
     "scripts": {
-        "server": "node server/server.mjs",
+        "server": "node harness/build-react.mjs && node server/server.mjs",
         "build:react-harness": "node harness/build-react.mjs",
         "stub": "node server/stub-runtime.mjs",
         "test": "playwright test",

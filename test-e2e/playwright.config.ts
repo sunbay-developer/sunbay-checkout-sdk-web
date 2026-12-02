@@ -31,6 +31,8 @@ try {
 const HARNESS_ORIGIN = process.env.E2E_HARNESS_ORIGIN ?? 'http://localhost:8090';
 
 export default defineConfig({
+    // Builds the React harness bundle on every run (a build failure fails the run).
+    globalSetup: './support/global-setup.ts',
     testDir: './tests',
     // One test per case; keep them isolated. Full isolation matters because each
     // test creates/destroys real cross-origin iframes.

@@ -72,11 +72,11 @@ curl -s http://localhost:3000/healthz   # expect 200
 > Port 8090 may be in use; to change it set `E2E_HARNESS_ORIGIN` and the backend
 > `PORT` (see `.env.example`).
 
-React harness (C11): `server/server.mjs` bundles `harness/react-app.tsx` into
-`harness/react.mjs` (git-ignored) with esbuild every time it starts, then serves
-`/harness/react.html`. Rebuild by hand with
-`pnpm --filter @sunbay/checkout-sdk-e2e run build:react-harness`. A running server that was reused
-(`reuseExistingServer`) keeps its old bundle: restart it after changing the React package.
+React harness (C11): Playwright `globalSetup` (`support/global-setup.ts`) bundles
+`harness/react-app.tsx` into `harness/react.mjs` (git-ignored) with esbuild at the start of every
+run, so a reused server never serves a stale bundle. A build failure fails the run. Build the
+packages first (`pnpm run build`). Rebuild by hand with
+`pnpm --filter @sunbay/checkout-sdk-e2e run build:react-harness` (`pnpm run server` does this too).
 
 Optional stub (only for C1-03 PROTOCOL_UNSUPPORTED):
 
@@ -183,7 +183,7 @@ test-e2e/
 │   ├── harness.mjs         window.__sunbayHarness implementation
 │   ├── react.html          React harness page (C11)
 │   ├── react-app.tsx       React harness app, window.__sunbayReactHarness
-│   └── build-react.mjs     esbuild bundle -> react.mjs (run by server.mjs at start)
+│   └── build-react.mjs     esbuild bundle -> react.mjs (run by globalSetup)
 ├── fixtures/
 │   └── test-cards.ts       Sandbox test cards
 ├── support/
@@ -197,5 +197,5 @@ test-e2e/
     ├── c5-element-customization.spec.ts C5 (5)
     ├── c6-wallet-buttons.spec.ts       C6 (5)
     ├── c7-payment-lifecycle.spec.ts    C7 (10)
-    └── c11-react.spec.ts               C11 (8)
+    └── c11-react.spec.ts               C11 (9)
 ```
