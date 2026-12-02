@@ -30,8 +30,10 @@ import { UPDATABLE_OPTION_KEYS } from './updatableOptions';
  *   and `buttonHeight`; they are sent through `element.update`. Any other option change, and the
  *   removal of one of those three keys, destroys and recreates the Element (typed input in a card
  *   field is lost).
- * - A failed `element.update` does not throw and does not call `onLoadError`. In development it
- *   logs a console warning with the error code only; in production it is silent.
+ * - A failed `element.update` does not throw and does not call `onLoadError`. The Element is
+ *   destroyed and recreated with the current options so the iframe never stays out of date (typed
+ *   input in a card field would be lost, but only express checkout accepts updates). In
+ *   development it also logs a console warning with the error code only.
  */
 export interface ElementProps<T> {
     options?: T;
@@ -193,12 +195,19 @@ export function createElementComponent(type: ElementType, displayName: string) {
             }
             appliedRef.current = { ...next };
             const onFailure = (failure: unknown) => {
+                if (elementRef.current !== element) {
+                    // Unmounted or already recreated: nothing left to reconcile.
+                    return;
+                }
                 if (isDevelopment) {
                     // Only the error code is logged: never option values.
                     console.warn(
-                        `[checkout-sdk-react] <${displayName}> update failed (code: ${codeOf(failure)}).`,
+                        `[checkout-sdk-react] <${displayName}> update failed (code: ${codeOf(failure)}). ` +
+                            'The Element is recreated with the current options.',
                     );
                 }
+                // The iframe may not reflect the new options: recreate it from the current props.
+                setGeneration((g) => g + 1);
             };
             try {
                 Promise.resolve(element.update(patch as Partial<ElementOptions>)).catch(onFailure);

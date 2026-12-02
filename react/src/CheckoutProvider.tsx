@@ -212,7 +212,7 @@ export function CheckoutProvider(props: CheckoutProviderProps): ReactElement {
             // has been applied in the meantime.
             const restored = { ...appliedRef.current } as Record<string, unknown>;
             for (const k of sent) {
-                if (appliedRef.current[k] === next[k]) {
+                if (structuralEqual(appliedRef.current[k], next[k])) {
                     restored[k] = previous[k];
                 }
             }

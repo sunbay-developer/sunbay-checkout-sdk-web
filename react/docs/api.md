@@ -177,7 +177,8 @@ through `element.update`:
 Any other option change, and removing one of the three express keys, destroys and recreates the
 Element. For card fields this clears what the buyer typed, so avoid changing card options after
 mount (for example `cardOnFile` is fixed at creation). A failed `element.update` does not call
-`onLoadError`. In development it logs a console warning with the error code only.
+`onLoadError`. The Element is destroyed and recreated with the current options, so the iframe
+never stays out of date. In development it also logs a console warning with the error code only.
 
 ### Error mapping to `onLoadError`
 

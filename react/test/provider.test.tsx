@@ -253,6 +253,33 @@ describe('CheckoutProvider', () => {
             expect(fake.instance.updateCheckout).toHaveBeenCalledTimes(2);
         });
 
+        it('restores a failed key even when a later render carries a structurally equal but new object', async () => {
+            vi.spyOn(console, 'warn').mockImplementation(() => {});
+            let rejectUpdate: (e: unknown) => void = () => {};
+            fake.instance.updateCheckout.mockImplementationOnce(
+                () => new Promise((_resolve, reject) => (rejectUpdate = reject)),
+            );
+            const view = render(<Tree options={baseOptions({ locale: 'en-US' })} />);
+            await act(async () => fake.resolve());
+            view.rerender(
+                <Tree options={baseOptions({ locale: 'en-US', appearance: { variables: { colorPrimary: '#111' } } as never })} />,
+            );
+            // A later render changes another key and carries a fresh, equal appearance object.
+            view.rerender(
+                <Tree options={baseOptions({ locale: 'zh-CN', appearance: { variables: { colorPrimary: '#111' } } as never })} />,
+            );
+            expect(fake.instance.updateCheckout).toHaveBeenCalledTimes(2);
+            rejectUpdate(failure);
+            await flush();
+            view.rerender(
+                <Tree options={baseOptions({ locale: 'zh-CN', appearance: { variables: { colorPrimary: '#111' } } as never })} />,
+            );
+            expect(fake.instance.updateCheckout).toHaveBeenCalledTimes(3);
+            expect(fake.instance.updateCheckout.mock.calls[2][0]).toEqual({
+                appearance: { variables: { colorPrimary: '#111' } },
+            });
+        });
+
         it('a rejection that arrives after unmount stays silent', async () => {
             const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
             let rejectUpdate: (e: unknown) => void = () => {};

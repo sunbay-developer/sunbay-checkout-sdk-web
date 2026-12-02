@@ -153,16 +153,66 @@ describe('Element components', () => {
         expect(fake.instance.elements[1].mount).toHaveBeenCalledTimes(1);
     });
 
-    it('swallows an update failure and warns with the error code only in development', async () => {
+    it('recreates the element after a failed update so it reflects the current props, and warns with the code only in development', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const view = await renderReady(<ExpressCheckoutElement options={{ buttonHeight: 40 }} />);
+        const onLoadError = vi.fn();
+        const view = await renderReady(
+            <ExpressCheckoutElement options={{ buttonHeight: 40 }} onLoadError={onLoadError} />,
+        );
         const element = fake.instance.elements[0];
         element.update.mockRejectedValueOnce({ code: 'INVALID_PARAMETER', message: 'secret-ish' });
-        view.rerender(tree(<ExpressCheckoutElement options={{ buttonHeight: 48 }} />));
+        view.rerender(tree(<ExpressCheckoutElement options={{ buttonHeight: 48 }} onLoadError={onLoadError} />));
         await flush();
         expect(warn).toHaveBeenCalledTimes(1);
         expect(String(warn.mock.calls[0][0])).toContain('INVALID_PARAMETER');
         expect(String(warn.mock.calls[0][0])).not.toContain('secret-ish');
+        expect(onLoadError).not.toHaveBeenCalled();
+        expect(element.destroy).toHaveBeenCalledTimes(1);
+        expect(fake.instance.create).toHaveBeenCalledTimes(2);
+        expect(fake.instance.elements[1].options).toEqual({ buttonHeight: 48 });
+        expect(fake.instance.elements[1].mount).toHaveBeenCalledTimes(1);
+        expect(fake.instance.elements[1].update).not.toHaveBeenCalled();
+    });
+
+    it('recreates the element when update throws synchronously', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const view = await renderReady(<ExpressCheckoutElement options={{ buttonHeight: 40 }} />);
+        fake.instance.elements[0].update.mockImplementationOnce(() => {
+            throw { code: 'INVALID_PARAMETER' };
+        });
+        view.rerender(tree(<ExpressCheckoutElement options={{ buttonHeight: 48 }} />));
+        await flush();
+        expect(fake.instance.create).toHaveBeenCalledTimes(2);
+        expect(fake.instance.elements[1].options).toEqual({ buttonHeight: 48 });
+    });
+
+    it('an update failure that settles after unmount does not recreate the element', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const view = await renderReady(<ExpressCheckoutElement options={{ buttonHeight: 40 }} />);
+        const element = fake.instance.elements[0];
+        let rejectUpdate: (e: unknown) => void = () => undefined;
+        element.update.mockImplementationOnce(() => new Promise((_r, reject) => (rejectUpdate = reject)));
+        view.rerender(tree(<ExpressCheckoutElement options={{ buttonHeight: 48 }} />));
+        view.unmount();
+        rejectUpdate({ code: 'INVALID_PARAMETER' });
+        await flush();
+        expect(fake.instance.create).toHaveBeenCalledTimes(1);
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('an update failure that settles after a recreate does not recreate again', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const view = await renderReady(<ExpressCheckoutElement options={{ buttonHeight: 40 }} />);
+        const first = fake.instance.elements[0];
+        let rejectUpdate: (e: unknown) => void = () => undefined;
+        first.update.mockImplementationOnce(() => new Promise((_r, reject) => (rejectUpdate = reject)));
+        view.rerender(tree(<ExpressCheckoutElement options={{ buttonHeight: 48 }} />));
+        // A non-updatable change recreates the element while the update is still pending.
+        view.rerender(tree(<ExpressCheckoutElement options={{ buttonHeight: 48, appearance: {} } as never} />));
+        expect(fake.instance.create).toHaveBeenCalledTimes(2);
+        rejectUpdate({ code: 'INVALID_PARAMETER' });
+        await flush();
+        expect(fake.instance.create).toHaveBeenCalledTimes(2);
     });
 
     const RECREATE_CASES = [
