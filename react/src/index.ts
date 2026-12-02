@@ -14,3 +14,7 @@ export const version: string =
 export { CheckoutProvider } from './CheckoutProvider';
 export type { CheckoutProviderProps, CheckoutProviderOptions } from './CheckoutProvider';
 export type { CheckoutStatus } from './context';
+export { useCheckout } from './hooks/useCheckout';
+export type { UseCheckoutResult } from './hooks/useCheckout';
+export { useCheckoutEvent } from './hooks/useCheckoutEvent';
+export type { InstanceEventName } from './hooks/useCheckoutEvent';
