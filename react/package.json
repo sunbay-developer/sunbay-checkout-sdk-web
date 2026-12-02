@@ -21,7 +21,7 @@
         "access": "public"
     },
     "scripts": {
-        "build": "tsup && node scripts/check-dist.mjs",
+        "build": "tsup && node scripts/check-dist.mjs && node scripts/check-env-replace.mjs",
         "test": "vitest run",
         "type-check": "tsc --noEmit",
         "test:matrix": "bash scripts/test-matrix.sh && node scripts/check-types-matrix.mjs",
@@ -62,6 +62,7 @@
         "react-dom-17": "npm:react-dom@17",
         "react-dom-18": "npm:react-dom@18.3.1",
         "react-dom-19": "npm:react-dom@19",
+        "rollup": "^4.0.0",
         "tsup": "^8.3.5",
         "typescript": "^5.6.3",
         "vitest": "^3.0.5"

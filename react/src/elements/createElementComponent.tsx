@@ -17,10 +17,9 @@ import type {
     FocusEvent,
 } from '@sunbay/checkout-sdk-js';
 import { CheckoutContext } from '../context';
+import { isDevelopment } from '../internal/env';
 import { structuralEqual } from '../internal/structuralEqual';
 import { UPDATABLE_OPTION_KEYS } from './updatableOptions';
-
-declare const process: { env?: { NODE_ENV?: string } } | undefined;
 
 /**
  * Props shared by every Element component.
@@ -49,10 +48,6 @@ export interface ElementProps<T> {
 }
 
 type AnyProps = ElementProps<Record<string, unknown>>;
-
-function isDevelopment(): boolean {
-    return typeof process !== 'undefined' && process?.env?.NODE_ENV !== 'production';
-}
 
 function codeOf(e: unknown): string {
     const code = (e as { code?: unknown } | null)?.code;
@@ -106,7 +101,7 @@ export function createElementComponent(type: ElementType, displayName: string) {
                     return;
                 }
                 reported = true;
-                if (codeOf(error) === ErrorCode.ELEMENT_CONFLICT && isDevelopment()) {
+                if (codeOf(error) === ErrorCode.ELEMENT_CONFLICT && isDevelopment) {
                     console.error(
                         `[checkout-sdk-react] <${displayName}> could not be created (code: ELEMENT_CONFLICT). ` +
                             'Card Elements are mutually exclusive.',
@@ -198,7 +193,7 @@ export function createElementComponent(type: ElementType, displayName: string) {
             }
             appliedRef.current = { ...next };
             const onFailure = (failure: unknown) => {
-                if (isDevelopment()) {
+                if (isDevelopment) {
                     // Only the error code is logged: never option values.
                     console.warn(
                         `[checkout-sdk-react] <${displayName}> update failed (code: ${codeOf(failure)}).`,

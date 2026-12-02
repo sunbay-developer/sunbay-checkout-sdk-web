@@ -13,9 +13,8 @@ import type {
 } from '@sunbay/checkout-sdk-js';
 import { CheckoutContext } from './context';
 import type { CheckoutContextValue, CheckoutStatus } from './context';
+import { isDevelopment } from './internal/env';
 import { structuralEqual } from './internal/structuralEqual';
-
-declare const process: { env?: { NODE_ENV?: string } } | undefined;
 
 /** Options accepted by the Provider: everything `createCheckout` takes except internals. */
 export type CheckoutProviderOptions = Omit<CreateCheckoutOptions, 'signal' | '__transportFactory'>;
@@ -45,10 +44,6 @@ interface ProviderState {
 
 type UpdateKey = 'locale' | 'appearance' | 'billingAddress' | 'shippingAddress';
 const UPDATE_KEYS: UpdateKey[] = ['locale', 'appearance', 'billingAddress', 'shippingAddress'];
-
-function isDevelopment(): boolean {
-    return typeof process !== 'undefined' && process?.env?.NODE_ENV !== 'production';
-}
 
 function identityKey(o: CheckoutProviderOptions): string {
     // Only used for equality; never rendered or logged.
@@ -222,7 +217,7 @@ export function CheckoutProvider(props: CheckoutProviderProps): ReactElement {
                 }
             }
             appliedRef.current = restored as Partial<Pick<CheckoutProviderOptions, UpdateKey>>;
-            if (isDevelopment()) {
+            if (isDevelopment) {
                 const code = (failure as { code?: unknown } | null)?.code;
                 // Only the error code is logged: never option values or secrets.
                 console.warn(
@@ -247,7 +242,7 @@ export function CheckoutProvider(props: CheckoutProviderProps): ReactElement {
     useEffect(() => {
         if (
             !warnedRef.current &&
-            isDevelopment() &&
+            isDevelopment &&
             !structuralEqual(initialPaymentMethods.current, options.paymentMethods)
         ) {
             warnedRef.current = true;
