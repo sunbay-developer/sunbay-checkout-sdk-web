@@ -65,7 +65,6 @@ export function CheckoutPage(props: { sessionId: string; checkoutClientSecret: s
             options={{
                 sessionId: props.sessionId,
                 checkoutClientSecret: props.checkoutClientSecret,
-                env: 'test',
             }}
             onError={(e) => console.error(e.code)}
         >
