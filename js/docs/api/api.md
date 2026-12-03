@@ -490,7 +490,7 @@ interface CardOnFileOptions {
 ```
 
 Card on file (saved cards) is in effect only when all three hold: the session allows it
-(`supportStoreCard: true` at `create-session`), `cardOnFile.enabled` is not `false`, and
+(`allowSaveCard: true` and a `customerId` at `create-session`), `cardOnFile.enabled` is not `false`, and
 `customerAccessSecret` was passed to `createCheckout`. Otherwise the `card` Element behaves as before.
 The options are fixed at creation: the `card` Element does not support `update()`, so recreate it to
 change them. `confirm()` is unchanged. The `change` event reports the selection through `cardSource`
@@ -769,12 +769,13 @@ A session can hold several payment attempts; `txnStatus` only describes the late
 | Value       | Meaning                                                                                  |
 | ----------- | ---------------------------------------------------------------------------------------- |
 | `ACTIVE`    | Payable. Stays `ACTIVE` after failed attempts, so the buyer can retry.                   |
-| `COMPLETED` | Multi-attempt: paid successfully. Single-attempt: the transaction reached `S` or `F`.    |
+| `COMPLETED` | Multi-attempt: paid successfully. Single-attempt (deprecated v1 only): the transaction reached `S` or `F`.    |
 | `INACTIVE`  | The order was closed or already paid.                                                    |
 | `EXPIRED`   | Expired, invalidated by the merchant, or no longer known. **Not** proof that nothing was paid. |
 
-Multi-attempt sessions are created by **not** sending `transactionRequestId` to
-`create-session`; if it is sent, the session can only be paid once.
+Sessions created through the v2 `create-session` endpoint are always multi-attempt, and the
+request takes no `transactionRequestId`. The single-pay mode (a `transactionRequestId` makes the
+session payable once) exists only on the deprecated v1 endpoint.
 
 ### `TxnStatus`
 

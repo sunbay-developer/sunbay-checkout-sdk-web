@@ -59,7 +59,7 @@ test('C9-01 without customerAccessSecret the card Element is unchanged (no list,
     const frame = slotFrame(page, CARD_SLOT);
     await expect(frame.getByPlaceholder('1234 5678 9012 3456')).toBeVisible();
     await expect(frame.getByText(SAVE_LABEL)).toHaveCount(0);
-    await expect(frame.getByRole('button', { name: 'Change' })).toHaveCount(0);
+    await expect(frame.getByRole('button', { name: 'Use a new card' })).toHaveCount(0);
 });
 
 test('C9-02 a wrong customerAccessSecret degrades to the new-card form and payment still works @p0 @c9', async ({
@@ -71,14 +71,14 @@ test('C9-02 a wrong customerAccessSecret degrades to the new-card form and payme
         locale: 'en-US',
         collectBillingAddress: false,
         customerId: `e2e-cof-bad-${Date.now()}`,
-        supportStoreCard: true,
+        allowSaveCard: true,
         customerAccessSecret: WRONG_SECRET,
         elements: [{ type: 'card', slot: CARD_SLOT }],
     });
     expect(r.ok, r.error?.message).toBe(true);
     const frame = slotFrame(page, CARD_SLOT);
     await expect(frame.getByPlaceholder('1234 5678 9012 3456')).toBeVisible();
-    await expect(frame.getByRole('button', { name: 'Change' })).toHaveCount(0);
+    await expect(frame.getByRole('button', { name: 'Use a new card' })).toHaveCount(0);
     await fillCardElement(page);
     await confirmSucceeds(page);
 });
@@ -93,7 +93,7 @@ test('C9-03 save a new card, then pay with it on a new session @p0 @c9', async (
         locale: 'en-US',
         collectBillingAddress: false,
         customerId,
-        supportStoreCard: true,
+        allowSaveCard: true,
         elements: [{ type: 'card', slot: CARD_SLOT }],
     });
     expect(r.ok, r.error?.message).toBe(true);
@@ -110,14 +110,14 @@ test('C9-03 save a new card, then pay with it on a new session @p0 @c9', async (
         locale: 'en-US',
         collectBillingAddress: false,
         customerId,
-        supportStoreCard: true,
+        allowSaveCard: true,
         elements: [{ type: 'card', slot: CARD_SLOT }],
     });
     expect(r.ok, r.error?.message).toBe(true);
     frame = slotFrame(page, CARD_SLOT);
     const last4 = SANDBOX_CARD_DEFAULT.cardNumber.slice(-4);
     await expect(frame.getByText(`•••• ${last4}`).first()).toBeVisible();
-    await expect(frame.getByRole('button', { name: 'Change' })).toBeVisible();
+    await expect(frame.getByRole('button', { name: 'Use a new card' })).toBeVisible();
 
     // The merchant page learns only the selection source, never which card.
     await expect

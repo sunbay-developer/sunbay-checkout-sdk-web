@@ -35,7 +35,7 @@ export interface HarnessConfig {
     /** COF: override the issued customerAccessSecret (for example to test a wrong secret). */
     customerAccessSecret?: string;
     /** COF: whether the session allows saving cards (backend default applies when omitted). */
-    supportStoreCard?: boolean;
+    allowSaveCard?: boolean;
     elements?: ElementSpec[];
 }
 export interface SetupResult {

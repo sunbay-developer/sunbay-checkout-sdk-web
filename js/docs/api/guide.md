@@ -62,8 +62,9 @@ currency, product lines, and the merchant's address-collection requirements all
 come from the session — the client cannot override them.
 
 To let the buyer retry after a failed payment (change the payment method or try again
-until it succeeds), create the session **without** `transactionRequestId`. If you send
-`transactionRequestId`, the session can only be paid once.
+until it succeeds), use the v2 `create-session` endpoint: its sessions are always multi-attempt and the request
+takes no `transactionRequestId`. The single-pay mode (session payable only once) exists only on
+the deprecated v1 endpoint.
 
 ---
 
@@ -320,7 +321,7 @@ card.on('change', (e) => {
 const outcome = await checkout.confirm();
 ```
 
-Card on file is in effect only when the session was created with `supportStoreCard: true`,
+Card on file is in effect only when the session was created with `allowSaveCard: true` (which requires a `customerId`),
 `cardOnFile.enabled` is not `false`, and `customerAccessSecret` was passed. The host can turn it off,
 never on. `cardOnFile` is fixed at creation: recreate the Element to change it. Hand
 `customerAccessSecret` to the browser over an authenticated HTTPS response, and never put it in a URL

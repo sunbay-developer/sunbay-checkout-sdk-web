@@ -488,7 +488,7 @@ See `harness-design.md` §7 "Cross-origin assertion rule".
 ## 8a. C9 card on file (saved cards)
 
 Spec: `checkout-hosted/docs/superpowers/specs/2026-11-23-sdk-cof-design.md`. Sessions pass a unique
-`customerId` and `supportStoreCard: true` (the backend defaults it to `false`).
+`customerId` and `allowSaveCard: true` (the backend defaults it to `false`; `true` requires a `customerId`).
 
 ### C9-01 no customerAccessSecret -> card Element unchanged
 No saved-card list, no "Save this card" checkbox.

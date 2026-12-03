@@ -84,7 +84,7 @@ function sendJson(res, status, obj) {
 /**
  * Create a checkout session via the open platform.
  *
- * @param {{ items?: {name:string,amount:number,num:number}[], description?: string,
+ * @param {{ items?: {name:string,unitPrice:number,quantity:number}[], description?: string,
  *           returnUrl?: string, collectBillingAddress?: boolean,
  *           collectShippingAddress?: boolean }} input
  * @returns {Promise<object>} open-platform response data (includes sessionId)
@@ -93,12 +93,12 @@ async function createSession(input) {
     const items =
         Array.isArray(input.items) && input.items.length > 0
             ? input.items
-            : [{ name: 'E2E Test Item', amount: 1000, num: 1 }];
+            : [{ name: 'E2E Test Item', unitPrice: 1000, quantity: 1 }];
 
-    const orderAmount = items.reduce((sum, i) => sum + Number(i.amount) * Number(i.num), 0);
+    const orderAmount = items.reduce((sum, i) => sum + Number(i.unitPrice) * Number(i.quantity), 0);
     const taxAmount = Math.round(orderAmount * 0.08);
     const now = Date.now();
-    // Header only; transactionRequestId is intentionally not sent in the body (multi-attempt session).
+    // v2 sessions are always multi-attempt, so the body carries no transactionRequestId.
     const requestId = `E2E${now}`;
     const orderId = `E2E${now}`;
 
@@ -112,12 +112,10 @@ async function createSession(input) {
             priceCurrency: CONFIG.currency,
         },
         description: input.description ?? 'SDK e2e order',
-        // The v2 contract names item fields name/quantity/unitPrice; num/amount are kept for
-        // environments still on the older v2 DTO.
         productList: items.map((i) => ({
-            ...i,
-            quantity: i.quantity ?? i.num,
-            unitPrice: i.unitPrice ?? i.amount,
+            name: i.name,
+            quantity: i.quantity,
+            unitPrice: i.unitPrice,
         })),
         // Session variants: default collect billing only; cases may override
         // (e.g. C3-09 requests collectShippingAddress:true).
@@ -131,8 +129,9 @@ async function createSession(input) {
         ...(typeof input.customerId === 'string' && input.customerId
             ? { customerId: input.customerId }
             : {}),
-        ...(typeof input.supportStoreCard === 'boolean'
-            ? { supportStoreCard: input.supportStoreCard }
+        // allowSaveCard: true requires a customerId (the backend rejects it with C17 otherwise).
+        ...(typeof input.allowSaveCard === 'boolean'
+            ? { allowSaveCard: input.allowSaveCard }
             : {}),
     };
 

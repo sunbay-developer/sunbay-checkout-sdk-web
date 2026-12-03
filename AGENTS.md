@@ -223,6 +223,8 @@ loop.
   per team conventions.
 - Do not commit unless the user explicitly asks; when committing, `git add`
   precise files — **never `git add .`**.
+- Commit messages (and PR titles and descriptions) are in **English**, in Conventional
+  Commits format (`<type>(<scope>): <subject>`), as for every frontend repository.
 - Files that may contain secrets (`.env*`, credentials, token-bearing npmrc)
   **must not be committed**.
 - Push the working branch by default; do not push directly to `main`.
