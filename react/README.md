@@ -2,7 +2,7 @@
 
 React bindings for the Sunbay Checkout Web SDK. Payment fields render inside Sunbay-hosted
 iframes, so card data never touches your page (PCI scope stays out of your integration). This
-package wraps [`@sunbay/checkout-sdk-js`](../js/README.md) in a provider, Element components and
+package wraps [`@sunbay/checkout-sdk-js`](https://github.com/sunbay-developer/sunbay-checkout-sdk-web/blob/main/js/README.md) in a provider, Element components and
 hooks.
 
 ## Install
@@ -65,7 +65,6 @@ export function CheckoutPage(props: { sessionId: string; checkoutClientSecret: s
             options={{
                 sessionId: props.sessionId,
                 checkoutClientSecret: props.checkoutClientSecret,
-                env: 'test',
             }}
             onError={(e) => console.error(e.code)}
         >
@@ -105,7 +104,7 @@ never receives `CANCELLED`, and no iframe is left behind.
 
 A wallet button click has no Promise, so listen to both `paymentResult` and `error`. Some
 failures emit both events with the same `operationId`, so de-duplicate by `operationId` (the
-same semantics as the [js README](../js/README.md#express-wallets)).
+same semantics as the [js README](https://github.com/sunbay-developer/sunbay-checkout-sdk-web/blob/main/js/README.md#express-wallets)).
 
 ```tsx
 function ExpressWallets() {
@@ -166,4 +165,4 @@ with `pending`.
 ## More
 
 Every export, the js to react capability table, updatable options and error mapping are in
-[docs/api.md](./docs/api.md).
+[docs/api.md](https://github.com/sunbay-developer/sunbay-checkout-sdk-web/blob/main/react/docs/api.md).
