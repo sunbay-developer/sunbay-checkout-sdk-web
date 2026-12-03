@@ -1,6 +1,6 @@
 {
     "name": "@sunbay/checkout-sdk-react",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "React bindings for the Sunbay Checkout Web SDK.",
     "type": "module",
     "main": "./dist/index.cjs",
