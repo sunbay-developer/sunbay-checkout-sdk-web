@@ -14,6 +14,10 @@ All notable changes to `@sunbay/checkout-sdk-js` are documented here. The format
 
 ### Changed
 
+- Docs and examples follow the backend v2 open API contract rename: `allowSaveCard` replaces
+  `supportStoreCard`, product lines use `quantity`/`unitPrice`, and `create-session` takes no
+  `transactionRequestId` (v2 sessions are always multi-attempt). Documentation only, no SDK API
+  change.
 - Behavior tightening: a `mount()` interrupted by `unmount()` now rejects with `CANCELLED`
   instead of `RUNTIME_LOAD_FAILED`. Code that matched `RUNTIME_LOAD_FAILED` to detect an unmount
   must handle `CANCELLED`. `destroy()` still rejects `INSTANCE_DESTROYED`; real load failures and
@@ -28,6 +32,10 @@ All notable changes to `@sunbay/checkout-sdk-js` are documented here. The format
 
 ### Changed
 
+- Docs and examples follow the backend v2 open API contract rename: `allowSaveCard` replaces
+  `supportStoreCard`, product lines use `quantity`/`unitPrice`, and `create-session` takes no
+  `transactionRequestId` (v2 sessions are always multi-attempt). Documentation only, no SDK API
+  change.
 - Default wallet buttons to the official plain brand mark. Explicit button types remain supported.
 
 ## [0.3.0] - 2026-11-24
@@ -77,6 +85,10 @@ All notable changes to `@sunbay/checkout-sdk-js` are documented here. The format
 
 ### Changed
 
+- Docs and examples follow the backend v2 open API contract rename: `allowSaveCard` replaces
+  `supportStoreCard`, product lines use `quantity`/`unitPrice`, and `create-session` takes no
+  `transactionRequestId` (v2 sessions are always multi-attempt). Documentation only, no SDK API
+  change.
 - Protocol: `GetPaymentStatusResp.txnStatus` is now optional. It can be absent when the session
   is `EXPIRED`. TypeScript code that reads `txnStatus` must handle `undefined`.
 - Docs: a session can hold several payment attempts. `failed` ends the attempt, not the session,
@@ -93,6 +105,10 @@ All notable changes to `@sunbay/checkout-sdk-js` are documented here. The format
 
 ### Changed
 
+- Docs and examples follow the backend v2 open API contract rename: `allowSaveCard` replaces
+  `supportStoreCard`, product lines use `quantity`/`unitPrice`, and `create-session` takes no
+  `transactionRequestId` (v2 sessions are always multi-attempt). Documentation only, no SDK API
+  change.
 - **Breaking:** `createCheckout()` now requires `checkoutClientSecret` (returned by the backend's
   `create-session` when `sessionType` is `embedded`). A missing, blank or non-string value rejects
   with `INVALID_OPTIONS` before any iframe is created. Existing sessions must be re-created with

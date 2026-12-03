@@ -37,7 +37,7 @@ const outcome = await checkout.confirm();
 | --- | --- |
 | `sessionId` | Required. Server-created session id. |
 | `checkoutClientSecret` | Required. Returned by your backend's `create-session` when `sessionType` is `'embedded'`. Pass it to the browser over an authenticated HTTPS response only; never put it in a URL or write it to logs. A missing, blank or non-string value rejects with `INVALID_OPTIONS`. |
-| `customerAccessSecret` | Optional. Enables saved cards in the `card` Element for an authenticated end user (returned by your backend, for example when `create-session` is called with a `customerId`). Set once; create a new checkout to change it. Never put it in a URL or write it to logs. `null` or blank means not provided, so you can pass the `create-session` value through. Control the behavior with the `card` Element option `cardOnFile: { enabled?, saveByDefault? }` (fixed at creation; recreate the Element to change it). The session must be created with `supportStoreCard: true`. |
+| `customerAccessSecret` | Optional. Enables saved cards in the `card` Element for an authenticated end user (returned by your backend, for example when `create-session` is called with a `customerId`). Set once; create a new checkout to change it. Never put it in a URL or write it to logs. `null` or blank means not provided, so you can pass the `create-session` value through. Control the behavior with the `card` Element option `cardOnFile: { enabled?, saveByDefault? }` (fixed at creation; recreate the Element to change it). The session must be created with `allowSaveCard: true` (which also requires a `customerId`). |
 | `signal` | Optional `AbortSignal`. Aborting before the instance resolves rejects `createCheckout` with `CANCELLED` and tears down the iframe and transport. An already-aborted signal rejects without creating an iframe. `CANCELLED` is a caller-initiated cancel, not a failure. |
 | `env` | `'dev' \| 'test' \| 'prod'` (default `'prod'`). Selects the hosted origin. |
 | `hostOrigin` | Overrides the hosted origin (takes precedence over `env`), e.g. `http://localhost:3000`. |
@@ -93,7 +93,7 @@ registration. Handler exceptions are isolated and rethrown asynchronously (they 
 - `pending` or any unknown state is **not a failure**. Do **not** retry or let the user
   pay again. Reconcile with `getPaymentStatus()` (`txnStatus`: `I|S|F|R`) and wait for the
   terminal `paymentResult` event.
-- `failed` ends the attempt, not the session: on a multi-attempt session (created without
+- `failed` ends the attempt, not the session: on a v2 session (always multi-attempt; `create-session` takes no
   `transactionRequestId`) the buyer can retry, so one session may emit several
   `paymentResult` events. De-duplicate by `operationId`; the first `succeeded` is final.
 - The confirm slot stays held (`CHECKOUT_BUSY`) until a terminal result arrives, or you
