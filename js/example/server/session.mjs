@@ -61,9 +61,10 @@ function toMinorUnits(major) {
  * Create a checkout session via the open platform, using the sandbox merchant
  * key held on the server.
  *
- * @param {{ amount?: number, items?: {name:string,amount:number,num:number}[],
+ * @param {{ amount?: number, items?: {name:string,unitPrice:number,quantity:number}[],
  *           description?: string, returnUrl?: string, currency?: string,
- *           collectBillingAddress?: boolean, collectShippingAddress?: boolean }} [input]
+ *           collectBillingAddress?: boolean, collectShippingAddress?: boolean,
+ *           customerId?: string, allowSaveCard?: boolean }} [input]
  *   `amount` is in MAJOR units and defaults to 0.01. If `items` is supplied it
  *   takes precedence over `amount`.
  * @returns {Promise<object>} open-platform response data (includes sessionId)
@@ -86,17 +87,16 @@ export async function createSession(input = {}) {
             : [
                   {
                       name: 'SDK Example Item',
-                      amount: toMinorUnits(input.amount ?? DEFAULT_AMOUNT),
-                      num: 1,
+                      unitPrice: toMinorUnits(input.amount ?? DEFAULT_AMOUNT),
+                      quantity: 1,
                   },
               ];
 
-    const orderAmount = items.reduce((sum, i) => sum + Number(i.amount) * Number(i.num), 0);
+    const orderAmount = items.reduce((sum, i) => sum + Number(i.unitPrice) * Number(i.quantity), 0);
     const taxAmount = Math.round(orderAmount * 0.08);
     const now = Date.now();
-    // Used only for the X-Client-Request-Id header. Do NOT also send it as transactionRequestId in
-    // the body: omitting that field creates a multi-attempt session (the buyer can retry after a
-    // failed payment); sending it makes the session payable only once.
+    // Used only for the X-Client-Request-Id header. v2 sessions are always multi-attempt (the buyer
+    // can retry after a failed payment), so the body carries no transactionRequestId.
     const requestId = `EX${now}`;
     const orderId = `EX${now}`;
 
@@ -110,13 +110,19 @@ export async function createSession(input = {}) {
             priceCurrency: currency,
         },
         description: input.description ?? 'SDK example order',
-        productList: items,
+        productList: items.map((i) => ({
+            name: i.name,
+            quantity: i.quantity,
+            unitPrice: i.unitPrice,
+        })),
         collectBillingAddress: input.collectBillingAddress ?? true,
         collectShippingAddress: input.collectShippingAddress ?? false,
         merchantReturnUrl: input.returnUrl ?? '',
         notifyUrl: input.returnUrl ?? '',
         sessionType: 'embedded',
         ...(typeof input.customerId === 'string' && input.customerId.length > 0 && input.customerId.length <= 64 ? { customerId: input.customerId } : {}),
+        // allowSaveCard: true requires a customerId (the backend rejects it with C17 otherwise).
+        ...(typeof input.allowSaveCard === 'boolean' ? { allowSaveCard: input.allowSaveCard } : {}),
     };
 
     const res = await fetch(`${CONFIG.openApiUrl}/v2/checkout/session/create`, {

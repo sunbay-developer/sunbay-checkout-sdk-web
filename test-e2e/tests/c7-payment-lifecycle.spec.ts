@@ -285,7 +285,7 @@ test('C7-08 multi-attempt session: declined card then retry on the same session 
     page,
 }) => {
     test.setTimeout(180_000);
-    // The test backend creates the session WITHOUT transactionRequestId (multi-attempt mode).
+    // The test backend creates the session as a multi-attempt session (v2 sessions always are).
     // Billing address collection is off: this page mounts card fields only, and with it on the
     // backend rejects every submit with C17 ("Billing address is required"), which would mask the
     // decline this case is about.

@@ -120,7 +120,7 @@ class Harness {
                         collectBillingAddress: config.collectBillingAddress,
                         collectShippingAddress: config.collectShippingAddress,
                         customerId: config.customerId,
-                        supportStoreCard: config.supportStoreCard,
+                        allowSaveCard: config.allowSaveCard,
                     }),
                 });
                 if (!res.ok) {
