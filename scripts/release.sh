@@ -269,7 +269,7 @@ if [[ "$DRY_RUN" == true ]]; then
     echo "✓ dry-run 完成（未实发）。三包 package.json 已升到 ${VERSION}，请按需还原：git checkout protocol/package.json js/package.json react/package.json"
 else
     echo "✓ 发布完成: protocol@$VERSION + js@$VERSION + react@$VERSION"
-    echo "  后续: 1) git 提交三包 package.json 版本改动并 push"
-    echo "        2) checkout 仓 bump 依赖到 ^$VERSION 并 npm install 锁 lockfile（见 checkout AGENTS.md）"
+    echo "  后续: 1) bash scripts/post-release.sh $VERSION [--refs <ID>]  提交三包版本号，并在 checkout-hosted 升级依赖（只提交，不推送）"
+    echo "        2) 在工作区根目录对两个仓库各执行 make mr REPO=<id> [MERGE=1]"
     echo "        3) npm 索引传播有几分钟延迟，稍后可 npm view @sunbay/checkout-sdk-js version 复查"
 fi

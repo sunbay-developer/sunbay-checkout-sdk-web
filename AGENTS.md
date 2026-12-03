@@ -144,10 +144,12 @@ pnpm --filter @sunbay/checkout-sdk-react run test:coverage
   deployed promote with `npm dist-tag add <pkg>@<version> latest --registry
   https://registry.npmjs.org` (for all three packages). Dry-run prints the exact
   token-less publish command.
-  Manual follow-up after release: git commit the version changes in all three packages
-  and push; tell merchants who use React to upgrade `@sunbay/checkout-sdk-react` and
-  `@sunbay/checkout-sdk-js` together (react's js peer range is `^<version>`); in the `checkout` repo bump the dependency to `^<version>` +
-  `npm install` to lock the lockfile.
+  Follow-up after release: `bash scripts/post-release.sh <version> [--refs <ID>]` commits the
+  version bumps of all three packages on `chore/release-<version>` and, in `checkout-hosted`, bumps
+  `@sunbay/checkout-sdk-protocol` to `^<version>` on its own branch (official registry, lint and tests
+  run, lockfile committed). It only commits; push and merge each repository with `make mr REPO=<id>`
+  from the workspace root. Then tell merchants who use React to upgrade
+  `@sunbay/checkout-sdk-react` and `@sunbay/checkout-sdk-js` together (react's js peer range is `^<version>`).
 - **Correct publishing procedure (the script wraps this; when publishing by hand
   you must follow it exactly, otherwise it will fail)**:
   - **Do not run `pnpm publish` directly**: this machine's global `~/.npmrc` has
