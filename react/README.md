@@ -8,11 +8,13 @@ hooks.
 ## Install
 
 ```bash
-npm i @sunbay/checkout-sdk-react @sunbay/checkout-sdk-js react react-dom
+npm i @sunbay/checkout-sdk-react
 ```
 
 - `react` and `react-dom`: `>=16.9.0 <20.0.0` (tested on 16.14, 17, 18 and 19).
-- `@sunbay/checkout-sdk-js` is a peer dependency. Install it next to this package. The js package
+- `@sunbay/checkout-sdk-js` is a peer dependency. npm 7+ and pnpm 8+ install it automatically. With
+  npm 6 or yarn 1, which do not install peer dependencies, run
+  `npm i @sunbay/checkout-sdk-js` (or `yarn add @sunbay/checkout-sdk-js`) as well. The js package
   brings `@sunbay/checkout-sdk-protocol` with it.
 - This package, the js package and the protocol package share one lockstep version number. Keep
   them on the same version.
