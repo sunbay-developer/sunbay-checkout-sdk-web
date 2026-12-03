@@ -2,6 +2,12 @@
     "name": "@sunbay/checkout-sdk-js",
     "version": "0.5.0",
     "description": "Browser JS SDK for embedding Sunbay Checkout — the createCheckout entry point merchants use to render card fields and express wallet buttons in secure, Sunbay-hosted iframes.",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/sunbay-developer/sunbay-checkout-sdk-web.git",
+        "directory": "js"
+    },
+    "homepage": "https://github.com/sunbay-developer/sunbay-checkout-sdk-web/tree/main/js#readme",
     "type": "module",
     "main": "./dist/index.cjs",
     "module": "./dist/index.mjs",
