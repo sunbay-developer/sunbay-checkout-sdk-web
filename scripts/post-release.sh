@@ -8,6 +8,11 @@
 #   2. In the checkout-hosted repo: branch chore/bump-checkout-sdk-protocol-<version> from
 #      origin/<its registered mainline>, bump @sunbay/checkout-sdk-protocol to ^<version> with
 #      the official registry, run lint + tests, and commit package.json + package-lock.json.
+#   3. In the same repo: add the published @sunbay/checkout-sdk-js <version> browser script to
+#      sdk-js-versions.json (version + sha384 SRI taken from the npm tarball, so it is the exact
+#      published bytes) and commit it. Hosted serves it at /assets/sdk-js/<version>/index.global.js.
+#      Existing entries are never changed or removed. If step 2 was already done, step 3 uses its
+#      own branch chore/host-sdk-js-<version>.
 #
 # Usage:
 #   bash scripts/post-release.sh <version> [--refs <ID>]... [--skip-checks]
@@ -83,23 +88,53 @@ if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
     exit 1
 fi
 git fetch -q origin "$mainline"
+SKIP_BUMP=false
 if git show "origin/$mainline:package.json" | grep -q "\"@sunbay/checkout-sdk-protocol\": \"^$VERSION\""; then
-    echo "==> checkout-hosted: origin/$mainline already depends on ^$VERSION, skipping"
-    echo ""
-    echo "Done. Nothing was pushed."
-    exit 0
+    echo "==> checkout-hosted: origin/$mainline already depends on ^$VERSION, skipping the dependency bump"
+    SKIP_BUMP=true
 fi
-branch="chore/bump-checkout-sdk-protocol-$VERSION"
-git switch -c "$branch" "origin/$mainline"
-npm install "@sunbay/checkout-sdk-protocol@^$VERSION" --registry "$REGISTRY"
-if [[ "$SKIP_CHECKS" == false ]]; then
-    npm run lint
-    npx vitest run
+if [[ "$SKIP_BUMP" == false ]]; then
+    branch="chore/bump-checkout-sdk-protocol-$VERSION"
+    git switch -c "$branch" "origin/$mainline"
+    npm install "@sunbay/checkout-sdk-protocol@^$VERSION" --registry "$REGISTRY"
+    if [[ "$SKIP_CHECKS" == false ]]; then
+        npm run lint
+        npx vitest run
+    fi
+    git add package.json package-lock.json
+    git commit -q -m "chore(deps): bump @sunbay/checkout-sdk-protocol to ^$VERSION" \
+        -m "Follow the $VERSION lockstep release of the checkout SDK packages.$(trailers)"
+    echo "==> checkout-hosted: committed on $branch ($(git log -1 --format=%h)), based on origin/$mainline"
 fi
-git add package.json package-lock.json
-git commit -q -m "chore(deps): bump @sunbay/checkout-sdk-protocol to ^$VERSION" \
-    -m "Follow the $VERSION lockstep release of the checkout SDK packages.$(trailers)"
-echo "==> checkout-hosted: committed on $branch ($(git log -1 --format=%h)), based on origin/$mainline"
+
+# ---- 3. host the published browser script in checkout-hosted ----
+if git show "origin/$mainline:sdk-js-versions.json" 2>/dev/null | grep -q "\"$VERSION\""; then
+    echo "==> checkout-hosted: origin/$mainline already lists sdk-js $VERSION, skipping"
+else
+    if [[ "$SKIP_BUMP" == true ]]; then
+        git switch -c "chore/host-sdk-js-$VERSION" "origin/$mainline"
+    fi
+    PACK_DIR="$(mktemp -d)"
+    trap 'rm -rf "$PACK_DIR"' EXIT
+    # The npm index can lag a few minutes after publishing; a failure here is safe to retry.
+    (cd "$PACK_DIR" && npm pack "@sunbay/checkout-sdk-js@$VERSION" --registry "$REGISTRY" >/dev/null \
+        && tar -xzf ./*.tgz package/dist/index.global.js) \
+        || { echo "error: could not fetch @sunbay/checkout-sdk-js@$VERSION from $REGISTRY (index not propagated yet? retry in a few minutes)" >&2; exit 1; }
+    INTEGRITY="sha384-$(openssl dgst -sha384 -binary "$PACK_DIR/package/dist/index.global.js" | openssl base64 -A)"
+    VERSION="$VERSION" INTEGRITY="$INTEGRITY" node -e '
+const fs = require("fs");
+const f = "sdk-js-versions.json";
+const data = JSON.parse(fs.readFileSync(f, "utf8"));
+data.versions[process.env.VERSION] = { integrity: process.env.INTEGRITY };
+fs.writeFileSync(f, JSON.stringify(data, null, 4) + "\n");
+'
+    # Check the entry end to end (downloads the tarball and verifies the hash).
+    node scripts/fetch-sdk-js.js
+    git add sdk-js-versions.json
+    git commit -q -m "feat(sdk-js): host @sunbay/checkout-sdk-js $VERSION browser script" \
+        -m "Serve the published script at /assets/sdk-js/$VERSION/index.global.js with SRI $INTEGRITY.$(trailers)"
+    echo "==> checkout-hosted: committed sdk-js $VERSION ($(git log -1 --format=%h)), SRI $INTEGRITY"
+fi
 
 echo ""
 echo "Done. Nothing was pushed. From $WORKSPACE:"
