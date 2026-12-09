@@ -29,7 +29,8 @@ handling with your own UI code.
 1. **Server:** create the checkout session with `sessionType: 'embedded'` using your API key, and
    return `sessionId` and `checkoutClientSecret` to the browser over an authenticated HTTPS
    response. Never put the secret in a URL or in logs. A sandbox API key runs the whole flow in the
-   sandbox, so you do not set `env` in the browser. A session is valid for 30 minutes, and a new
+   sandbox, and the SDK needs no extra setting for it. The SDK connects to the production checkout
+   by default. A session is valid for 30 minutes, and a new
    session for the same order needs a new `referenceOrderId`. Pass `notifyUrl` to receive the
    final result as a `checkout.session.result` webhook, and fulfil the order from it.
 2. **Client:** wrap your payment UI in `CheckoutProvider`, render a card Element, and confirm with

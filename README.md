@@ -25,7 +25,8 @@ components and hooks, and it needs `@sunbay/checkout-sdk-js` as a peer dependenc
    (see the [Create checkout session API](https://docs.sunbay.us/en/refspec/transactions/online/create-session)).
    Return `sessionId` and `checkoutClientSecret` to the browser over an authenticated HTTPS
    response. Never put the secret in a URL or in logs. A sandbox API key runs the whole flow in
-   the sandbox, so you do not configure an environment in the SDK.
+   the sandbox, and the SDK needs no extra setting for it. The SDK connects to the production
+   checkout by default.
 2. **In the browser**, create the checkout and mount the payment fields.
 
 ### JavaScript

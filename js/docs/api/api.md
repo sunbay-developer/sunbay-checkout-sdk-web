@@ -106,8 +106,8 @@ interface CreateCheckoutOptions {
     checkoutClientSecret: string; // required — per-session secret returned by create-session
     customerAccessSecret?: string | null; // optional — enables saved cards (card on file)
     signal?: AbortSignal; // optional — abort to cancel createCheckout (rejects CANCELLED)
-    env?: Env; // default 'prod'; leave it unset (see Environments)
-    hostOrigin?: string; // not for merchant use; leave it unset
+    env?: Env; // 'test' | 'prod', default 'prod' (see Environments)
+    hostOrigin?: string; // overrides the checkout origin (takes precedence over env)
     locale?: string; // e.g. 'en', 'zh'
     appearance?: Appearance; // initial theming (see Appearance types)
     paymentMethods?: PaymentMethodFilter; // hide/reorder the session's methods (not the Express wallet toggles)
@@ -122,8 +122,8 @@ interface CreateCheckoutOptions {
 | `checkoutClientSecret` | `string`       | yes      | Per-session secret returned by `create-session` (for `embedded` sessions). Empty or non-string rejects with `INVALID_OPTIONS`. Pass it to the browser over an authenticated HTTPS response; never put it in a URL or write it to logs. |
 | `customerAccessSecret` | `string \| null` | no    | Customer grant credential for card on file (saved cards), issued by your backend for an authenticated end user (for example `create-session` with a `customerId`). Set once; create a new checkout to change it. `null`, empty or blank means not provided, so the `create-session` value can be passed through as is. Any other non-string rejects with `INVALID_OPTIONS`. Held in runtime memory only; never put it in a URL or write it to logs. See [`CardOnFileOptions`](#cardonfileoptions). |
 | `signal`         | `AbortSignal`        | no       | Cancels `createCheckout`. If it aborts before the instance resolves, the promise rejects with `CANCELLED` and the iframe and transport are torn down. An already-aborted signal rejects immediately without creating an iframe. |
-| `env`            | `Env`                | no       | Selects a built-in hosted origin. Defaults to `'prod'`. Merchants leave it unset: sandbox vs. production follows the API key that created the session, not this option. |
-| `hostOrigin`     | `string`             | no       | Not for merchant use. Leave it unset. |
+| `env`            | `Env`                | no       | Selects the Sunbay checkout environment: `'test'` or `'prod'`. Defaults to `'prod'`, so the SDK connects to production when it is omitted. A sandbox API key still runs the flow in the sandbox whichever you choose. |
+| `hostOrigin`     | `string`             | no       | Explicit checkout origin (no trailing slash); overrides `env`. Leave it unset unless Sunbay tells you to set it. |
 | `locale`         | `string`             | no       | Falls back to the session's language, then `en`.                      |
 | `appearance`     | `Appearance`         | no       | Serialized into each Element iframe `src` for a flash-free first frame. |
 | `paymentMethods` | `PaymentMethodFilter` | no      | Hide and/or reorder methods using backend identifiers (see [`PaymentMethodFilter`](#paymentmethod--paymentmethodfilter)). Cannot enable methods the session disallowed. Unknown identifiers are ignored with a `warning` event. |
@@ -949,13 +949,20 @@ ErrorCode.VALIDATION_ERROR; // 'VALIDATION_ERROR'
 ### `Env`
 
 ```ts
-type Env = 'dev' | 'test' | 'prod';
+type Env = 'test' | 'prod';
 ```
 
-Leave `env` unset: the default `prod` is the only value for merchant integrations. Whether a
-payment is a sandbox payment is decided by the API key your backend used to create the session.
-A sandbox API key always runs in the single, shared sandbox. The other `Env` values are reserved
-for Sunbay's own environments.
+| `env` | Checkout origin |
+| ----- | --------------- |
+| `prod` (default) | `https://checkout.sunbay.us` |
+| `test` | `https://checkout.sunbay-uat.us` |
+
+When `env` is omitted the SDK connects to production. `hostOrigin` overrides the origin and takes
+precedence over `env`; leave it unset unless Sunbay tells you to set it. If your site restricts frames
+or scripts (CSP), allow the origin you use.
+
+Whether a payment is a sandbox payment is decided by the API key your backend used to create the
+session. A sandbox API key always runs in the single, shared sandbox, whichever `env` you choose.
 
 ### Timeouts
 
