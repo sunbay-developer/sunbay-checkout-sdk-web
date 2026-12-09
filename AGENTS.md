@@ -147,7 +147,11 @@ pnpm --filter @sunbay/checkout-sdk-react run test:coverage
   Follow-up after release: `bash scripts/post-release.sh <version> [--refs <ID>]` commits the
   version bumps of all three packages on `chore/release-<version>` and, in `checkout-hosted`, bumps
   `@sunbay/checkout-sdk-protocol` to `^<version>` on its own branch (official registry, lint and tests
-  run, lockfile committed). It only commits; push and merge each repository with `make mr REPO=<id>`
+  run, lockfile committed). It then adds the published js browser script to hosted's
+  `sdk-js-versions.json` (version and sha384 SRI taken from the npm tarball) in a second commit, so
+  hosted serves it at `https://checkout.sunbay.us/assets/sdk-js/<version>/index.global.js`. Hosted
+  never removes or edits an existing entry. Merchants are told to use npm first; the script URL is
+  a supplement with a fixed version and SRI, and there is no `latest` alias. It only commits; push and merge each repository with `make mr REPO=<id>`
   from the workspace root. Then tell merchants who use React to upgrade
   `@sunbay/checkout-sdk-react` and `@sunbay/checkout-sdk-js` together (react's js peer range is `^<version>`).
 - **Correct publishing procedure (the script wraps this; when publishing by hand
