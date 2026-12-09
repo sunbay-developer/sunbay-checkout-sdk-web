@@ -28,7 +28,10 @@ handling with your own UI code.
 
 1. **Server:** create the checkout session with `sessionType: 'embedded'` using your API key, and
    return `sessionId` and `checkoutClientSecret` to the browser over an authenticated HTTPS
-   response. Never put the secret in a URL or in logs.
+   response. Never put the secret in a URL or in logs. A sandbox API key runs the whole flow in the
+   sandbox, so you do not set `env` in the browser. A session is valid for 30 minutes, and a new
+   session for the same order needs a new `referenceOrderId`. Pass `notifyUrl` to receive the
+   final result as a `checkout.session.result` webhook, and fulfil the order from it.
 2. **Client:** wrap your payment UI in `CheckoutProvider`, render a card Element, and confirm with
    `useConfirm`.
 
@@ -99,6 +102,54 @@ state and rely on the `paymentResult` event or your backend's session query for 
 unmounts or when the identity options change. React 18 Strict Mode runs effects twice in
 development, so the first creation is cancelled (`CANCELLED`) and silently replaced. `onError`
 never receives `CANCELLED`, and no iframe is left behind.
+
+## Common configuration
+
+Provider options change at runtime as described in
+[docs/api.md](https://github.com/sunbay-developer/sunbay-checkout-sdk-web/blob/main/react/docs/api.md#checkoutprovider).
+
+```tsx
+<CheckoutProvider
+    options={{
+        sessionId,
+        checkoutClientSecret,
+        locale: 'en',
+        appearance: {
+            colorScheme: 'light',
+            variables: { colorPrimary: '#2266ee', borderRadius: '8px' },
+        },
+        // Creation time only. Hide Apple Pay and put cards first.
+        paymentMethods: { hide: ['APPLE_PAY'], order: ['CARD', 'GOOGLE_PAY'] },
+        // Addresses you already collected. Wallets skip asking for a complete address.
+        billingAddress: { country: 'US', city: 'San Francisco', line1: '1 Market St', postalCode: '94105' },
+    }}
+    onWarning={(w) => console.warn(w.code, w.ignored, w.reason)}
+>
+    {/* ... */}
+</CheckoutProvider>
+```
+
+### Saved cards
+
+Create the session with `allowSaveCard: true` and a `customerId`, which only works for `embedded`
+and `sdk` sessions. The response then carries `customerAccessSecret`. Pass it to the Provider.
+`cardOnFile` is fixed at creation, so changing it recreates the Element and clears what the
+buyer typed.
+
+```tsx
+<CheckoutProvider options={{ sessionId, checkoutClientSecret, customerAccessSecret }}>
+    <CardElement options={{ cardOnFile: { enabled: true, saveByDefault: false } }} />
+</CheckoutProvider>
+```
+
+### Keep the `operationId` early
+
+`useConfirm().confirm` accepts the same options as `checkout.confirm`. `onOperation` runs before
+the request is sent, so you can store the id and reconcile after a timeout or a reload.
+
+```tsx
+await confirm({ onOperation: (operationId) => sessionStorage.setItem('op', operationId) });
+```
 
 ## Express wallets (Apple Pay / Google Pay)
 
