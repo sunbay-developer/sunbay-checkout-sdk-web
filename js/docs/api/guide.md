@@ -82,7 +82,8 @@ The result the SDK returns in the browser (`paymentResult`, `confirm()`) is for 
 Fulfil the order from the webhook or a query-session call, not from the browser alone.
 
 **Sandbox vs. production.** Use a sandbox API key on your backend to create the session and the whole
-flow runs in the shared Sunbay sandbox. Do not set `env` or `hostOrigin` in the browser for this.
+flow runs in the shared Sunbay sandbox, and the SDK needs no extra setting for it. The SDK connects to
+the production checkout by default (`env` defaults to `prod`).
 
 ---
 
@@ -108,8 +109,8 @@ Only npm installation is supported. There is no public CDN or `<script>` build.
 
 - A modern browser with `postMessage`, `MessageChannel`, and `ResizeObserver`.
 - A valid `sessionId` and its `checkoutClientSecret`, both obtained from your server.
-- Network access to the Sunbay-hosted checkout origin (configured via `env` or
-  `hostOrigin`).
+- Network access to the Sunbay-hosted checkout origin. It is `https://checkout.sunbay.us` by default;
+  `env` and `hostOrigin` select another one (see `api.md` → Environments).
 
 ---
 

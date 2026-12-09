@@ -34,7 +34,7 @@ the `signal` (an `AbortController` per creation), so `signal` is not an option h
 | `sessionId` | yes | identity | Created by your backend. |
 | `checkoutClientSecret` | yes | identity | Returned by `create-session` for `embedded` sessions. Never put it in a URL or log it. |
 | `customerAccessSecret` | no | identity | Returned when `create-session` got a `customerId`. Enables saved cards in `CardElement`. |
-| `env`, `hostOrigin` | no | identity | Merchants leave both unset. Sandbox or production follows the API key that created the session. |
+| `env`, `hostOrigin` | no | identity | `env` is `'test'` or `'prod'` (default), so the SDK connects to production when omitted. `hostOrigin` overrides the checkout origin; leave it unset unless Sunbay tells you to set it. A sandbox API key runs the flow in the sandbox whichever you choose. |
 | `locale` | no | live | e.g. `'en'`, `'zh'`. |
 | `appearance` | no | live | `{ variables, rules, colorScheme }`. |
 | `billingAddress`, `shippingAddress` | no | live | Host-collected addresses. `{}` clears. |
