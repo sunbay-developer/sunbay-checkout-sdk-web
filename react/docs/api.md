@@ -12,8 +12,8 @@ Supported React: `>=16.9.0 <20.0.0`, tested on 16.14, 17, 18 and 19. The bundle 
 ```ts
 function CheckoutProvider(props: CheckoutProviderProps): ReactElement;
 
-// Everything `createCheckout` takes except `signal` and js internals.
-type CheckoutProviderOptions = Omit<CreateCheckoutOptions, 'signal' | '__transportFactory'>;
+// Everything `createCheckout` takes except `signal`.
+type CheckoutProviderOptions = Omit<CreateCheckoutOptions, 'signal'>;
 
 interface CheckoutProviderProps {
     options: CheckoutProviderOptions;
@@ -26,6 +26,19 @@ interface CheckoutProviderProps {
 Creates one checkout instance for `options` and shares it with the tree below. The Provider owns
 the `signal` (an `AbortController` per creation), so `signal` is not an option here. It calls
 `destroy()` on the instance when it unmounts.
+
+**Options.** Same fields as `createCheckout` (see [`api.md`](../../js/docs/api/api.md#createcheckoutoptions)), without `signal`:
+
+| Option | Required | Kind | Notes |
+| --- | --- | --- | --- |
+| `sessionId` | yes | identity | Created by your backend. |
+| `checkoutClientSecret` | yes | identity | Returned by `create-session` for `embedded` sessions. Never put it in a URL or log it. |
+| `customerAccessSecret` | no | identity | Returned when `create-session` got a `customerId`. Enables saved cards in `CardElement`. |
+| `env`, `hostOrigin` | no | identity | Merchants leave both unset. Sandbox or production follows the API key that created the session. |
+| `locale` | no | live | e.g. `'en'`, `'zh'`. |
+| `appearance` | no | live | `{ variables, rules, colorScheme }`. |
+| `billingAddress`, `shippingAddress` | no | live | Host-collected addresses. `{}` clears. |
+| `paymentMethods` | no | creation only | `{ hide?, order? }`. A later change has no effect. |
 
 **Identity fields.** A change to `sessionId`, `checkoutClientSecret`, `customerAccessSecret`,
 `env` or `hostOrigin` recreates the checkout: the status returns to `loading`, `checkout` is
@@ -246,9 +259,3 @@ and the per-component props types (`CardElementProps`, `CardNumberElementProps`,
 | `destroy` | Automatic when the Provider unmounts |
 | `signal` (cancel creation) | Managed by the Provider |
 | `ErrorCode` and all public types | Re-exported from this package |
-
-### Keeping in sync with the JS SDK
-
-This table must be updated whenever the public API of `@sunbay/checkout-sdk-js` changes: add a
-row for every new capability and say how React exposes it. The full rule is in the repository-root
-`AGENTS.md`, section 7 ("JS ↔ React sync").
