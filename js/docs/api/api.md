@@ -75,7 +75,7 @@ import type {
 | `ErrorCode`       | const   | Object map of error code string constants.                   |
 | `version`         | string  | The SDK package version (injected at build time).            |
 
-In the IIFE build, `window.SunbayCheckout = { createCheckout }`.
+Install the SDK from npm. Loading it through a `<script>` tag or a CDN is not supported.
 
 ---
 
@@ -106,8 +106,8 @@ interface CreateCheckoutOptions {
     checkoutClientSecret: string; // required — per-session secret returned by create-session
     customerAccessSecret?: string | null; // optional — enables saved cards (card on file)
     signal?: AbortSignal; // optional — abort to cancel createCheckout (rejects CANCELLED)
-    env?: Env; // 'dev' | 'test' | 'prod', default 'prod'
-    hostOrigin?: string; // override the hosted origin (takes precedence over env)
+    env?: Env; // default 'prod'; leave it unset (see Environments)
+    hostOrigin?: string; // not for merchant use; leave it unset
     locale?: string; // e.g. 'en', 'zh'
     appearance?: Appearance; // initial theming (see Appearance types)
     paymentMethods?: PaymentMethodFilter; // hide/reorder the session's methods (not the Express wallet toggles)
@@ -122,14 +122,11 @@ interface CreateCheckoutOptions {
 | `checkoutClientSecret` | `string`       | yes      | Per-session secret returned by `create-session` (for `embedded` sessions). Empty or non-string rejects with `INVALID_OPTIONS`. Pass it to the browser over an authenticated HTTPS response; never put it in a URL or write it to logs. |
 | `customerAccessSecret` | `string \| null` | no    | Customer grant credential for card on file (saved cards), issued by your backend for an authenticated end user (for example `create-session` with a `customerId`). Set once; create a new checkout to change it. `null`, empty or blank means not provided, so the `create-session` value can be passed through as is. Any other non-string rejects with `INVALID_OPTIONS`. Held in runtime memory only; never put it in a URL or write it to logs. See [`CardOnFileOptions`](#cardonfileoptions). |
 | `signal`         | `AbortSignal`        | no       | Cancels `createCheckout`. If it aborts before the instance resolves, the promise rejects with `CANCELLED` and the iframe and transport are torn down. An already-aborted signal rejects immediately without creating an iframe. |
-| `env`            | `Env`                | no       | Selects a built-in hosted origin. Defaults to `'prod'`.               |
-| `hostOrigin`     | `string`             | no       | Explicit origin (no trailing slash); overrides `env`. For local dev/tests. |
+| `env`            | `Env`                | no       | Selects a built-in hosted origin. Defaults to `'prod'`. Merchants leave it unset: sandbox vs. production follows the API key that created the session, not this option. |
+| `hostOrigin`     | `string`             | no       | Not for merchant use. Leave it unset. |
 | `locale`         | `string`             | no       | Falls back to the session's language, then `en`.                      |
 | `appearance`     | `Appearance`         | no       | Serialized into each Element iframe `src` for a flash-free first frame. |
 | `paymentMethods` | `PaymentMethodFilter` | no      | Hide and/or reorder methods using backend identifiers (see [`PaymentMethodFilter`](#paymentmethod--paymentmethodfilter)). Cannot enable methods the session disallowed. Unknown identifiers are ignored with a `warning` event. |
-
-> There is also an internal `__transportFactory` injection point used by tests.
-> It is **not** part of the public API contract and must not be relied upon.
 
 ### Example
 
@@ -197,10 +194,18 @@ type ConfirmOptions = {
     customerName?: string;
     email?: string;
     returnUrl?: string;
+    onOperation?: (operationId: string) => void; // SDK-only, never sent to the runtime
+    resultTimeoutMs?: number; // SDK-only, per-call override of the result watchdog
 };
 ```
 
-(`ConfirmOptions` is `ConfirmReq` without the instance-generated `operationId`.)
+(`ConfirmOptions` is `ConfirmReq` without the instance-generated `operationId`, plus the two
+SDK-only options below.)
+
+| Option            | Notes |
+| ----------------- | ----- |
+| `onOperation`     | Called synchronously with the generated `operationId`, before the `confirm` command is sent. Persist the id early so you can reconcile after a timeout or a page reload. |
+| `resultTimeoutMs` | Per-call override of the result watchdog, in milliseconds. Default `120000` (120 s). Must be a positive finite number, otherwise the default applies. When it elapses without a terminal outcome, `confirm()` resolves `{ status: 'pending', operationId }`. This is not a failure. |
 
 > `returnUrl` is the authentication-return target, not a success page. A full-page
 > redirect destroys the JS context; the original `confirm()` Promise is not
@@ -941,20 +946,16 @@ ErrorCode.VALIDATION_ERROR; // 'VALIDATION_ERROR'
 
 ## Environments & timeouts
 
-### `Env` and hosted origins
+### `Env`
 
 ```ts
 type Env = 'dev' | 'test' | 'prod';
 ```
 
-| `env`   | Hosted origin                      |
-| ------- | ---------------------------------- |
-| `dev`   | `https://checkout.sunbay-dev.com`  |
-| `test`  | `https://checkout.sunbay-uat.us`   |
-| `prod` (default) | `https://checkout.sunbay.us`      |
-
-Pass `hostOrigin` to override (e.g. `http://localhost:3000` for local
-integration); it takes precedence over `env`.
+Leave `env` unset: the default `prod` is the only value for merchant integrations. Whether a
+payment is a sandbox payment is decided by the API key your backend used to create the session.
+A sandbox API key always runs in the single, shared sandbox. The other `Env` values are reserved
+for Sunbay's own environments.
 
 ### Timeouts
 
@@ -989,8 +990,8 @@ const card = checkout.create('card', {
 });
 ```
 
-These optional additions retain protocol major 1. Deploy a hosted runtime supporting these options before relying on the management restriction. Older runtimes may ignore unknown options. The switch controls SDK interactions, while backend credentials and scopes govern server authorization.
+The switch controls SDK interactions, while backend credentials and scopes govern server authorization.
 
 ## Wallet button defaults
 
-Apple Pay and Google Pay default to `buttonType: 'plain'`, displaying their official brand marks without an additional action label. Explicit `paymentMethods.applePay.buttonType` and `paymentMethods.googlePay.buttonType` choose each provider's supported wording. For example, use Apple `buy` and Google `pay`. Rendering and typography follow the provider's official button implementation. The default requires an updated hosted runtime.
+Apple Pay and Google Pay default to `buttonType: 'plain'`, displaying their official brand marks without an additional action label. Explicit `paymentMethods.applePay.buttonType` and `paymentMethods.googlePay.buttonType` choose each provider's supported wording. For example, use Apple `buy` and Google `pay`. Rendering and typography follow the provider's official button implementation.

@@ -39,13 +39,12 @@ const outcome = await checkout.confirm();
 | `checkoutClientSecret` | Required. Returned by your backend's `create-session` when `sessionType` is `'embedded'`. Pass it to the browser over an authenticated HTTPS response only; never put it in a URL or write it to logs. A missing, blank or non-string value rejects with `INVALID_OPTIONS`. |
 | `customerAccessSecret` | Optional. Enables saved cards in the `card` Element for an authenticated end user (returned by your backend, for example when `create-session` is called with a `customerId`). Set once; create a new checkout to change it. Never put it in a URL or write it to logs. `null` or blank means not provided, so you can pass the `create-session` value through. Control the behavior with the `card` Element option `cardOnFile: { enabled?, saveByDefault? }` (fixed at creation; recreate the Element to change it). The session must be created with `allowSaveCard: true` (which also requires a `customerId`). |
 | `signal` | Optional `AbortSignal`. Aborting before the instance resolves rejects `createCheckout` with `CANCELLED` and tears down the iframe and transport. An already-aborted signal rejects without creating an iframe. `CANCELLED` is a caller-initiated cancel, not a failure. |
-| `hostOrigin` | Overrides the hosted origin. Omit it in production; the SDK uses the Sunbay production origin by default. |
+| `env` | `'dev' \| 'test' \| 'prod'` (default `'prod'`). Merchants leave it unset. Sandbox or production is decided by the API key that created the session, not by `env`. |
+| `hostOrigin` | Overrides the hosted origin. Omit it in production; the SDK uses the Sunbay production origin by default. Merchants never set it. |
 | `locale` | UI locale, e.g. `'en-US'`, `'zh-CN'`. |
 | `appearance` | `{ variables, rules, colorScheme }` (whitelisted design variables, no arbitrary CSS). |
 | `paymentMethods` | `{ hide?: string[]; order?: string[] }` - subtract/sort only, using backend identifiers (`CARD` = all card brands, `APPLE_PAY`, `GOOGLE_PAY`, or a raw method such as `AMEX`; case-sensitive). Unknown identifiers are ignored with a `warning` event. Not the same as the Express Element's `paymentMethods`. |
 | `billingAddress` / `shippingAddress` | Optional host-collected addresses. When complete, Apple Pay / Google Pay do not ask the user again, and card `confirm()` uses them as the default. Ignored (with a `warning`) if our Address Element of that mode is used. See `docs/api/api.md`. |
-
-The hosted runtime must serve `/embed/sdk/*` (SDK >= 0.0.7). Deploy the runtime before upgrading the SDK.
 
 ## Elements
 
@@ -162,8 +161,7 @@ card confirms (`submit` / `poll`).
   `pending`). Show a "processing, do not pay again" UI.
 - Polling continues past the 120 s diagnostic deadline.
 - If you allowlist hosted **paths** (WAF / CSP `frame-src`) rather than the origin, allow
-  `/embed/sdk/*`. A block shows up as a 15 s `RUNTIME_LOAD_FAILED`. Legacy `/sdk/*` is still
-  served for SDK <= 0.0.5.
+  `/embed/sdk/*`. A block shows up as a 15 s `RUNTIME_LOAD_FAILED`.
 
 ### Redirect / 3DS
 
@@ -184,16 +182,6 @@ challenges: it only emits the event. Your page must handle the action.
 - `checkout.destroy()` is idempotent, removes all iframes, and later calls reject/throw
   `INSTANCE_DESTROYED`. Calling `destroy()` while a `confirm()` is pending rejects that
   `confirm()` with `INSTANCE_DESTROYED`.
-
-## Behavior changes in 0.0.7
-
-- `confirm()` resolves only terminal outcomes or the watchdog `pending` (see above); the
-  slot is held until terminal or `destroy()`.
-- `mount()` has a timeout (`timeoutMs`, default 30 s) and cancellation semantics.
-- `on()` is typed per event name; `element.on` is scoped to its `elementId`.
-- Hosted pages are loaded from `/embed/sdk/*`; deploy the runtime first.
-- Listener errors are rethrown asynchronously instead of being swallowed.
-- Handshake only accepts messages from the SDK's own runtime iframe.
 
 ## Security model
 
@@ -221,8 +209,8 @@ const card = checkout.create('card', {
 });
 ```
 
-These optional additions retain protocol major 1. Deploy a hosted runtime supporting these options before relying on the management restriction. Older runtimes may ignore unknown options. The switch controls SDK interactions, while backend credentials and scopes govern server authorization.
+The switch controls SDK interactions, while backend credentials and scopes govern server authorization.
 
 ## Wallet button defaults
 
-Apple Pay and Google Pay default to `buttonType: 'plain'`, displaying their official brand marks without an additional action label. Explicit `paymentMethods.applePay.buttonType` and `paymentMethods.googlePay.buttonType` choose each provider's supported wording. For example, use Apple `buy` and Google `pay`. Rendering and typography follow the provider's official button implementation. The default requires an updated hosted runtime.
+Apple Pay and Google Pay default to `buttonType: 'plain'`, displaying their official brand marks without an additional action label. Explicit `paymentMethods.applePay.buttonType` and `paymentMethods.googlePay.buttonType` choose each provider's supported wording. For example, use Apple `buy` and Google `pay`. Rendering and typography follow the provider's official button implementation.

@@ -26,7 +26,7 @@ components and hooks (`CheckoutProvider`, `CardElement`, `useConfirm`). See its
 8. [Events](#8-events)
 9. [Error handling](#9-error-handling)
 10. [Security & PCI model](#10-security--pci-model)
-11. [Real-device testing](#11-real-device-testing)
+11. [Testing wallets](#11-testing-wallets)
 
 ---
 
@@ -66,6 +66,24 @@ until it succeeds), use the v2 `create-session` endpoint: its sessions are alway
 takes no `transactionRequestId`. The single-pay mode (session payable only once) exists only on
 the deprecated v1 endpoint.
 
+Create the session with the v2 `create-session` endpoint and hand these values to the browser over
+an authenticated HTTPS response:
+
+| Request / response field | What to do |
+| --- | --- |
+| `sessionType: 'embedded'` | Required for the web SDK. With the default `hosted_page` the response has no `checkoutClientSecret`, so the SDK cannot be used. |
+| `sessionId`, `checkoutClientSecret` | Returned for `embedded` sessions. Pass both to `createCheckout`. |
+| `customerId` + `allowSaveCard: true` | Enables saved cards. `customerId` is required when `allowSaveCard` is `true`. Saved cards are only supported for `embedded` and `sdk` sessions. Hosted Checkout (`hosted_page`) does not support them. |
+| `customerAccessSecret` | Returned only when the request carried a `customerId`. Pass it to `createCheckout` so the `card` Element can list, save and use saved cards. |
+| `notifyUrl` | Optional. Without it no webhook is sent. With it, the final result arrives as `checkout.session.result` with `orderStatus` `S` (paid), `F` (failed) or `C` (closed). |
+| `timeExpire` | A session is valid for 30 minutes. After it expires or is closed, create a new session with a **new** `referenceOrderId` (one session per order). |
+
+The result the SDK returns in the browser (`paymentResult`, `confirm()`) is for updating your UI.
+Fulfil the order from the webhook or a query-session call, not from the browser alone.
+
+**Sandbox vs. production.** Use a sandbox API key on your backend to create the session and the whole
+flow runs in the shared Sunbay sandbox. Do not set `env` or `hostOrigin` in the browser for this.
+
 ---
 
 ## 2. Installation
@@ -83,6 +101,8 @@ import { createCheckout } from '@sunbay/checkout-sdk-js';
 The package ships ESM (`import`), CommonJS (`require`), and TypeScript type
 declarations. It has no runtime dependencies other than the shared protocol
 contract package.
+
+Only npm installation is supported. There is no public CDN or `<script>` build.
 
 ### Requirements
 
@@ -569,30 +589,12 @@ try {
 
 ---
 
-## 11. Real-device testing
+## 11. Testing wallets
 
-A real-device (Playwright) end-to-end test suite lives in
-[`test-e2e/`](../../../test-e2e/README.md). It drives the published SDK build
-inside a standalone merchant-page harness against the hosted runtime, covering:
-
-- Handshake / initialization and the `window.SunbayCheckout` global.
-- Embedding modes (combined card, split fields, address, express) and element
-  combinations / mutual exclusion.
-- Theming (`colorScheme`, `appearance.variables`, `appearance.rules`) both at
-  init (no-flash via iframe src) and at runtime (`updateCheckout`).
-- Express wallet button options and availability.
-- The card payment flow (confirm → `paymentResult`) with sandbox test cards.
-- The PCI invariant: card values never cross the SDK / parent window / postMessage.
-
-See [`test-e2e/RUNNING.md`](../../../test-e2e/RUNNING.md) for how to start the
-test backend + hosted runtime and run the suite (full, by priority, or a single
-case).
-
-> Express wallet buttons require real-device prerequisites (HTTPS + Google test
-> merchant config for Google Pay; Safari + an Apple device with a card + backend
-> Apple capabilities for Apple Pay). In an ordinary browser the available-wallet
-> set may be empty and the buttons do not render — this is expected and does not
-> affect the card payment path.
+Test Apple Pay and Google Pay on real devices over HTTPS. Google Pay needs a signed-in Google
+account with a test card, and Apple Pay needs Safari on an Apple device with a card in Wallet. In an
+ordinary desktop browser the available-wallet set may be empty and the buttons do not render. This
+is expected and does not affect the card payment path.
 
 ## COF management and layout
 
@@ -611,8 +613,8 @@ const card = checkout.create('card', {
 });
 ```
 
-These optional additions retain protocol major 1. Deploy a hosted runtime supporting these options before relying on the management restriction. Older runtimes may ignore unknown options. The switch controls SDK interactions, while backend credentials and scopes govern server authorization.
+The switch controls SDK interactions, while backend credentials and scopes govern server authorization.
 
 ## Wallet button defaults
 
-Apple Pay and Google Pay default to `buttonType: 'plain'`, displaying their official brand marks without an additional action label. Explicit `paymentMethods.applePay.buttonType` and `paymentMethods.googlePay.buttonType` choose each provider's supported wording. For example, use Apple `buy` and Google `pay`. Rendering and typography follow the provider's official button implementation. The default requires an updated hosted runtime.
+Apple Pay and Google Pay default to `buttonType: 'plain'`, displaying their official brand marks without an additional action label. Explicit `paymentMethods.applePay.buttonType` and `paymentMethods.googlePay.buttonType` choose each provider's supported wording. For example, use Apple `buy` and Google `pay`. Rendering and typography follow the provider's official button implementation.
