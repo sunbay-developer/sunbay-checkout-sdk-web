@@ -31,8 +31,10 @@ import {
     type EventPayloadMap,
     type ExpressAvailabilityChangeEvent,
     type ExpressCheckoutElementOptions,
+    type InternalEventName,
 } from '@sunbay/checkout-sdk-protocol';
 import { runtimeUrl } from './config/env';
+import { assertNoMerchantValidationPatch } from './applePayMerchantValidation';
 
 /**
  * The minimal interface the transport depends on (satisfied by MainFrameTransport).
@@ -41,8 +43,8 @@ import { runtimeUrl } from './config/env';
  */
 export interface ElementTransport {
     request(name: CommandName, payload: unknown): Promise<unknown>;
-    on(event: EventName, handler: (payload: unknown) => void): void;
-    off(event: EventName, handler: (payload: unknown) => void): void;
+    on(event: EventName | InternalEventName, handler: (payload: unknown) => void): void;
+    off(event: EventName | InternalEventName, handler: (payload: unknown) => void): void;
 }
 
 /** CheckoutElement constructor parameters (assembled by CheckoutInstance.create). */
@@ -576,6 +578,7 @@ export class CheckoutElement {
      */
     async update(patch: Partial<ElementOptions>): Promise<void> {
         this.assertAlive();
+        assertNoMerchantValidationPatch(patch);
         const resp = await this.transport.request('updateElement', {
             elementId: this.elementId,
             patch,

@@ -20,6 +20,11 @@ import { CheckoutContext } from '../context';
 import { isDevelopment } from '../internal/env';
 import { structuralEqual } from '../internal/structuralEqual';
 import { UPDATABLE_OPTION_KEYS } from './updatableOptions';
+import {
+    getMerchantValidation,
+    stripMerchantValidation,
+    withStableMerchantValidation,
+} from './merchantValidation';
 
 /**
  * Props shared by every Element component.
@@ -89,7 +94,9 @@ export function createElementComponent(type: ElementType, displayName: string) {
         const assignedRefRef = useRef<ForwardedRef<CheckoutElement> | null>(null);
         // Bumped when an updatable key is removed, which `update` cannot express.
         const [generation, setGeneration] = useState(0);
-        const recreateKey = recreateKeyOf(props.options, updatable);
+        // The callback is creation-only in the SDK: adding or removing it recreates the Element.
+        const recreateKey =
+            recreateKeyOf(props.options, updatable) + (getMerchantValidation(props.options) ? '|mv' : '');
 
         useEffect(() => {
             const div = divRef.current;
@@ -133,12 +140,18 @@ export function createElementComponent(type: ElementType, displayName: string) {
 
             let element: CheckoutElement;
             try {
-                element = checkout.create(type, propsRef.current.options as ElementOptions | undefined);
+                element = checkout.create(
+                    type,
+                    withStableMerchantValidation(
+                        propsRef.current.options,
+                        () => getMerchantValidation(propsRef.current.options),
+                    ) as ElementOptions | undefined,
+                );
             } catch (error) {
                 report(error as CheckoutError, 'create');
                 return;
             }
-            appliedRef.current = { ...(propsRef.current.options ?? {}) };
+            appliedRef.current = { ...(stripMerchantValidation(propsRef.current.options) ?? {}) };
             elementRef.current = element;
             assignedRefRef.current = refRef.current;
             assignRef(refRef.current, element);
@@ -188,7 +201,7 @@ export function createElementComponent(type: ElementType, displayName: string) {
             if (!element) {
                 return;
             }
-            const next: Record<string, unknown> = propsRef.current.options ?? {};
+            const next: Record<string, unknown> = stripMerchantValidation(propsRef.current.options) ?? {};
             const applied = appliedRef.current;
             const patch: Record<string, unknown> = {};
             let changed = false;

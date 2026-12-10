@@ -45,7 +45,11 @@ export {
     type ConfirmResp,
     type DestroyReq,
     type DestroyResp,
+    type ApplePayMerchantValidatedReq,
+    type ApplePayMerchantValidatedResp,
 } from './commands';
+
+export { APPLE_PAY_MERCHANT_VALIDATION_CAPABILITY } from './capabilities';
 
 export {
     EVENT_NAMES,
@@ -65,6 +69,10 @@ export {
     type ErrorEvent,
     type WarningEvent,
     type WarningCode,
+    INTERNAL_EVENT_NAMES,
+    type ApplePayMerchantValidateEvent,
+    type InternalEventName,
+    type InternalEventPayloadMap,
 } from './events';
 
 export {

@@ -620,3 +620,44 @@ describe('protocol warning code table', () => {
         expect(resp.warnings?.[0].code).toBe('PAYMENT_METHOD_FILTER_IGNORED');
     });
 });
+
+/**
+ * Apple Pay merchant validation contract (CHECKOUT-T0677).
+ * Covers: the internal event and command names are registered, the capability constant has the
+ * agreed value, and the `merchantValidation` flag only accepts 'merchant'.
+ */
+import {
+    APPLE_PAY_MERCHANT_VALIDATION_CAPABILITY,
+    COMMAND_NAMES,
+    INTERNAL_EVENT_NAMES,
+    isCommandName,
+    type ApplePayMerchantValidateEvent,
+    type ApplePayMerchantValidatedReq,
+} from '@sunbay/checkout-sdk-protocol';
+
+describe('apple pay merchant validation protocol', () => {
+    it("registers 'applePayMerchantValidate' as an internal event, not a public one", () => {
+        expect(INTERNAL_EVENT_NAMES).toContain('applePayMerchantValidate');
+        expect(EVENT_NAMES).not.toContain('applePayMerchantValidate');
+        expect(isEventName('applePayMerchantValidate')).toBe(false);
+    });
+
+    it("registers 'applePayMerchantValidated' as a command name", () => {
+        expect(COMMAND_NAMES).toContain('applePayMerchantValidated');
+        expect(isCommandName('applePayMerchantValidated')).toBe(true);
+    });
+
+    it('exposes the capability constant', () => {
+        expect(APPLE_PAY_MERCHANT_VALIDATION_CAPABILITY).toBe('applePayMerchantValidation');
+    });
+
+    it("types the flag as 'merchant' only and the payloads as specified", () => {
+        const opts: ApplePayOptions = { merchantValidation: 'merchant' };
+        // @ts-expect-error only 'merchant' is accepted
+        const bad: ApplePayOptions = { merchantValidation: 'platform' };
+        const ev: ApplePayMerchantValidateEvent = { validationId: 'v1', validationUrl: 'https://apple.example/x' };
+        const ok: ApplePayMerchantValidatedReq = { validationId: 'v1', session: { a: 1 } };
+        const fail: ApplePayMerchantValidatedReq = { validationId: 'v1', error: { message: 'no' } };
+        expect([opts, bad, ev, ok, fail]).toHaveLength(5);
+    });
+});

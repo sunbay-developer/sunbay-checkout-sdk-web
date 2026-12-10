@@ -211,6 +211,42 @@ const card = checkout.create('card', {
 
 The switch controls SDK interactions, while backend credentials and scopes govern server authorization.
 
+## Apple Pay merchant validation by the merchant
+
+By default the platform validates the Apple Pay merchant with its own certificate. A merchant that
+holds its own Apple Merchant ID and Merchant Identity certificate can validate with it instead, by
+passing `onMerchantValidation` to the `expressCheckout` Element:
+
+```ts
+checkout.create('expressCheckout', {
+    paymentMethods: {
+        applePay: {
+            // Call your own server; it asks Apple for the merchant session with your certificate.
+            onMerchantValidation: async ({ validationUrl }) => {
+                const res = await fetch('/apple-pay/validate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ validationUrl }),
+                });
+                return { session: await res.json() }; // the Apple merchant session object
+            },
+        },
+    },
+});
+```
+
+- Resolve with `{ session }`, the merchant session object Apple returned. Reject to fail the
+  validation; the SDK then emits the `error` event with `method: 'APPLE_PAY'` and
+  `stage: 'merchantValidation'`.
+- `session` must be a plain JSON object of at most 64 KB. Validation must finish within about 20
+  seconds. After that the Apple sheet has already failed and a later result is ignored by the
+  runtime, but your callback keeps running until it settles, so set your own timeout on the call to your server.
+- **Your server must check that `validationUrl` points to an Apple host before requesting it.**
+  The SDK does not check it for you.
+- The callback is read when the Element is created. `update()` rejects it with `INVALID_OPTIONS`.
+- If the checkout runtime does not support it yet, `create('expressCheckout', ...)` throws
+  `UNSUPPORTED_CAPABILITY` instead of falling back to the platform certificate.
+
 ## Wallet button defaults
 
 Apple Pay and Google Pay default to `buttonType: 'plain'`, displaying their official brand marks without an additional action label. Explicit `paymentMethods.applePay.buttonType` and `paymentMethods.googlePay.buttonType` choose each provider's supported wording. For example, use Apple `buy` and Google `pay`. Rendering and typography follow the provider's official button implementation.

@@ -8,6 +8,8 @@ and `@sunbay/checkout-sdk-protocol` share the same version number (lockstep).
 
 ### Added
 
+- `ExpressCheckoutElement` accepts `paymentMethods.applePay.onMerchantValidation`. The callback is kept
+  stable across renders and excluded from option diffs; adding or removing it recreates the Element.
 - Initial release of the React bindings for the Sunbay Checkout Web SDK.
 - `CheckoutProvider`: creates the checkout from `options`, recreates it when identity fields change,
   applies `locale`, `appearance`, `billingAddress` and `shippingAddress` changes through

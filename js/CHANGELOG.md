@@ -8,6 +8,10 @@ All notable changes to `@sunbay/checkout-sdk-js` are documented here. The format
 
 ### Added
 
+- `paymentMethods.applePay.onMerchantValidation` for the `expressCheckout` Element: validate the Apple Pay
+  merchant with the merchant's own certificate. Protocol additions: option flag `merchantValidation`,
+  internal event `applePayMerchantValidate`, command `applePayMerchantValidated`, capability
+  `applePayMerchantValidation`. Requires a checkout runtime that advertises the capability.
 - `createCheckout` option `signal` (`AbortSignal`): aborting before the instance resolves rejects
   with the new error code `CANCELLED` and tears down the iframe and transport.
 - `ErrorCode.CANCELLED`: the operation was cancelled by the caller, not a failure.

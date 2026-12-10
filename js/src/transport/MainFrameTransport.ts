@@ -26,6 +26,7 @@ import {
     type CommandName,
     type Envelope,
     type EventName,
+    type InternalEventName,
     type RuntimeHello,
 } from '@sunbay/checkout-sdk-protocol';
 import { ErrorCode } from '@sunbay/checkout-sdk-protocol';
@@ -111,7 +112,7 @@ export class MainFrameTransport {
 
     private iframe: HTMLIFrameElement | null = null;
     private readonly pending = new Map<string, PendingRequest>();
-    private readonly eventHandlers = new Map<EventName, Set<EventHandler>>();
+    private readonly eventHandlers = new Map<EventName | InternalEventName, Set<EventHandler>>();
     private helloHandler: ((hello: RuntimeHello) => void) | null = null;
     /**
      * Runtime id negotiated during the handshake; empty string before injection. Outbound request
@@ -216,7 +217,7 @@ export class MainFrameTransport {
      * @param event - Event name.
      * @param handler - Callback.
      */
-    on(event: EventName, handler: EventHandler): void {
+    on(event: EventName | InternalEventName, handler: EventHandler): void {
         let set = this.eventHandlers.get(event);
         if (!set) {
             set = new Set<EventHandler>();
@@ -231,7 +232,7 @@ export class MainFrameTransport {
      * @param event - Event name.
      * @param handler - The previously registered callback.
      */
-    off(event: EventName, handler: EventHandler): void {
+    off(event: EventName | InternalEventName, handler: EventHandler): void {
         const set = this.eventHandlers.get(event);
         if (set) {
             set.delete(handler);
@@ -444,7 +445,7 @@ export class MainFrameTransport {
 
     /** Dispatch an event to the registered handlers. */
     private handleEvent(envelope: Extract<Envelope, { kind: 'event' }>): void {
-        const set = this.eventHandlers.get(envelope.name as EventName);
+        const set = this.eventHandlers.get(envelope.name as EventName | InternalEventName);
         if (!set) {
             return;
         }

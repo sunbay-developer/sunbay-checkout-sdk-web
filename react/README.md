@@ -184,6 +184,30 @@ function ExpressWallets() {
 Render `ExpressWallets` inside `CheckoutProvider`. `useCheckoutEvent` always calls the latest
 handler, and changing the handler does not resubscribe.
 
+### Validating Apple Pay with your own certificate
+
+Pass `onMerchantValidation` under `paymentMethods.applePay` to validate the Apple Pay merchant with
+your own certificate. See "Apple Pay merchant validation by the merchant" in the
+`@sunbay/checkout-sdk-js` README for the contract and the server-side `validationUrl` check.
+
+```tsx
+<ExpressCheckoutElement
+    options={{
+        paymentMethods: {
+            applePay: {
+                onMerchantValidation: async ({ validationUrl }) => ({
+                    session: await validateOnMyServer(validationUrl),
+                }),
+            },
+        },
+    }}
+/>
+```
+
+An inline callback is fine: the component keeps one stable function for the SDK and always calls
+the latest one. Adding or removing the callback recreates the Element; it is never sent through
+`update`.
+
 ## Next.js (App Router)
 
 The package bundle already starts with `"use client"`, so you can import it from a Server

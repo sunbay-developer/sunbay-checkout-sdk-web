@@ -178,7 +178,7 @@ type; `CardElementProps` and the other per-component props types derive from it)
 
 | Prop | Description |
 | --- | --- |
-| `options` | The js Element options for that type (`CardElementOptions`, `CardFieldElementOptions`, `AddressElementOptions`, `ExpressCheckoutElementOptions`). Required for `AddressElement`. |
+| `options` | The js Element options for that type (`CardElementOptions`, `CardFieldElementOptions`, `AddressElementOptions`, `ExpressCheckoutCallbackOptions`, which is `ExpressCheckoutElementOptions` plus `paymentMethods.applePay.onMerchantValidation`). Required for `AddressElement`. |
 | `id`, `className`, `style` | Applied to the container `div` that hosts the iframe. |
 | `onReady` | Bound to `elementReady` (the iframe loaded). Payload `ElementReadyEvent`. Field-level `ready` is not exposed. |
 | `onChange`, `onFocus`, `onBlur` | The js Element events of the same name. |
@@ -249,7 +249,7 @@ and the per-component props types (`CardElementProps`, `CardNumberElementProps`,
 | `createCheckout(opts)` | `CheckoutProvider` `options` (the Provider supplies `signal`) |
 | `updateCheckout({ locale, appearance, billingAddress, shippingAddress })` | Provider `options` changes, applied automatically (changed keys only) |
 | `create('card' / 'cardNumber' / 'cardExpiry' / 'cardCvc' / 'address' / 'expressCheckout')` with `mount` / `destroy` | The matching Element component |
-| `element.update(patch)` | `options` changes on `ExpressCheckoutElement` (`paymentMethods`, `layout`, `buttonHeight`); other changes recreate the Element |
+| `element.update(patch)` | `options` changes on `ExpressCheckoutElement` (`paymentMethods`, `layout`, `buttonHeight`); other changes recreate the Element. `onMerchantValidation` is excluded from patches: its identity may change on every render, and adding or removing it recreates the Element |
 | `element.on('change' / 'focus' / 'blur' / 'loadError' / 'elementReady' / 'expressAvailabilityChange')` | Callback props `onChange`, `onFocus`, `onBlur`, `onLoadError`, `onReady`, `onAvailabilityChange` |
 | `element.on('ready')` (field-level) | Not exposed in v1; use `ref` and `element.on` |
 | `getState` / `getStatus` / `getAvailableWallets` | Element `ref` |
