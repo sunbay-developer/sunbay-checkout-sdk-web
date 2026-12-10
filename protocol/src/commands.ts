@@ -31,7 +31,8 @@ export type CommandName =
     | 'refresh'
     | 'getPaymentStatus'
     | 'confirm'
-    | 'destroy';
+    | 'destroy'
+    | 'applePayMerchantValidated';
 
 /** Set of known command names (for callers to validate whether request.name is supported). */
 export const COMMAND_NAMES: readonly CommandName[] = [
@@ -48,6 +49,7 @@ export const COMMAND_NAMES: readonly CommandName[] = [
     'getPaymentStatus',
     'confirm',
     'destroy',
+    'applePayMerchantValidated',
 ];
 
 /** Determine whether a string is a known command name. */
@@ -193,6 +195,19 @@ export interface CommandRequestMap {
     getPaymentStatus: GetPaymentStatusReq;
     confirm: ConfirmReq;
     destroy: DestroyReq;
+    applePayMerchantValidated: ApplePayMerchantValidatedReq;
+}
+
+// --- applePayMerchantValidated ---
+/** Merchant's answer to an `applePayMerchantValidate` event. Exactly one of `session` / `error`. */
+export interface ApplePayMerchantValidatedReq {
+    validationId: string;
+    /** Apple merchant session object returned by the merchant's server. */
+    session?: Record<string, unknown>;
+    error?: { message: string };
+}
+export interface ApplePayMerchantValidatedResp {
+    accepted: true;
 }
 
 /** Command name → success response payload mapping. */
@@ -210,4 +225,5 @@ export interface CommandResponseMap {
     getPaymentStatus: GetPaymentStatusResp;
     confirm: ConfirmResp;
     destroy: DestroyResp;
+    applePayMerchantValidated: ApplePayMerchantValidatedResp;
 }

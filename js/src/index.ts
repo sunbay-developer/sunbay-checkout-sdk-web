@@ -24,6 +24,12 @@ export type { CheckoutElementOptions, ElementTransport, MountOptions } from './E
 
 export type { Env } from './config/env';
 
+export type {
+    ApplePayCallbackOptions,
+    ExpressCheckoutCallbackOptions,
+    MerchantValidationHandler,
+} from './applePayMerchantValidation';
+
 // Public protocol types (the contract for TS consumers).
 export {
     ErrorCode,

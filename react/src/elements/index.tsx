@@ -5,7 +5,7 @@ import type {
     CardFieldElementOptions,
     CheckoutElement,
     ElementType,
-    ExpressCheckoutElementOptions,
+    ExpressCheckoutCallbackOptions,
 } from '@sunbay/checkout-sdk-js';
 import type { ForwardRefExoticComponent, RefAttributes } from 'react';
 import { createElementComponent } from './createElementComponent';
@@ -21,7 +21,7 @@ export type CardCvcElementProps = CardNumberElementProps;
 export type AddressElementProps = Without<ElementProps<AddressElementOptions>, 'onAvailabilityChange' | 'options'> & {
     options: AddressElementOptions;
 };
-export type ExpressCheckoutElementProps = ElementProps<ExpressCheckoutElementOptions>;
+export type ExpressCheckoutElementProps = ElementProps<ExpressCheckoutCallbackOptions>;
 
 export const CardElement = createElementComponent('card', 'CardElement') as unknown as Component<CardElementProps>;
 export const CardNumberElement = createElementComponent('cardNumber', 'CardNumberElement') as unknown as Component<CardNumberElementProps>;

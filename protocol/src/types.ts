@@ -392,6 +392,12 @@ export interface ApplePayOptions {
     buttonTheme?: ApplePayButtonTheme;
     /** Button text type; defaults to `'plain'` (brand mark without an additional label). */
     buttonType?: ApplePayButtonType;
+    /**
+     * Set by the JS SDK (never by hand) when the merchant supplied `onMerchantValidation`.
+     * Hosted then asks the SDK to validate the merchant instead of calling the platform.
+     * Creation-only; it cannot be changed by `update`.
+     */
+    merchantValidation?: 'merchant';
 }
 
 /** Google Pay single-wallet options (fine-grained options when shown). */

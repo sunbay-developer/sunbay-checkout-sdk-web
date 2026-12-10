@@ -140,6 +140,51 @@ describe('Element components', () => {
         expect(element.destroy).not.toHaveBeenCalled();
     });
 
+    describe('applePay onMerchantValidation', () => {
+        const validation = (tag: string) => async () => ({ session: { tag } });
+        const withCallback = (fn: () => Promise<{ session: Record<string, unknown> }>, extra: object = {}) => (
+            <ExpressCheckoutElement
+                options={{ paymentMethods: { applePay: { onMerchantValidation: fn, ...extra } } } as never}
+            />
+        );
+
+        it('passes a stable wrapper to create that calls the latest callback', async () => {
+            const view = await renderReady(withCallback(validation('first')));
+            const created = (
+                fake.instance.elements[0].options as {
+                    paymentMethods: { applePay: { onMerchantValidation: (a: { validationUrl: string }) => Promise<unknown> } };
+                }
+            ).paymentMethods.applePay.onMerchantValidation;
+            view.rerender(tree(withCallback(validation('second'))));
+            expect(await created({ validationUrl: 'https://apple/x' })).toEqual({ session: { tag: 'second' } });
+        });
+
+        it('a new callback identity alone neither updates nor recreates the element', async () => {
+            const view = await renderReady(withCallback(validation('a')));
+            const element = fake.instance.elements[0];
+            view.rerender(tree(withCallback(validation('b'))));
+            expect(element.update).not.toHaveBeenCalled();
+            expect(element.destroy).not.toHaveBeenCalled();
+            expect(fake.instance.create).toHaveBeenCalledTimes(1);
+        });
+
+        it('sends a patch without the callback when another applePay option changes', async () => {
+            const view = await renderReady(withCallback(validation('a'), { buttonTheme: 'black' }));
+            const element = fake.instance.elements[0];
+            view.rerender(tree(withCallback(validation('a'), { buttonTheme: 'white' })));
+            expect(element.update).toHaveBeenCalledTimes(1);
+            expect(element.update).toHaveBeenCalledWith({ paymentMethods: { applePay: { buttonTheme: 'white' } } });
+        });
+
+        it('adding or removing the callback recreates the element', async () => {
+            const view = await renderReady(<ExpressCheckoutElement options={{ paymentMethods: { applePay: true } }} />);
+            view.rerender(tree(withCallback(validation('a'))));
+            expect(fake.instance.create).toHaveBeenCalledTimes(2);
+            view.rerender(tree(<ExpressCheckoutElement options={{ paymentMethods: { applePay: true } }} />));
+            expect(fake.instance.create).toHaveBeenCalledTimes(3);
+        });
+    });
+
     it('removing an updatable key recreates the element instead of keeping the old value', async () => {
         const view = await renderReady(
             <ExpressCheckoutElement options={{ buttonHeight: 48, layout: { maxColumns: 2 } }} />,

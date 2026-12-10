@@ -15,6 +15,29 @@ import type {
     PaymentOutcome,
 } from './types';
 
+/**
+ * Internal event (main → SDK): Apple fired `onvalidatemerchant` and the merchant asked to validate
+ * the merchant itself. Consumed by the JS SDK only; it is deliberately not an {@link EventName},
+ * so it never appears on the public `on()` surface.
+ */
+export interface ApplePayMerchantValidateEvent {
+    /** Random single-use id; echoed back in the `applePayMerchantValidated` command. */
+    validationId: string;
+    /** Apple-provided validation URL. */
+    validationUrl: string;
+}
+
+/** Event names used between hosted and the SDK that are not part of the public event surface. */
+export type InternalEventName = 'applePayMerchantValidate';
+
+/** Set of internal event names. */
+export const INTERNAL_EVENT_NAMES: readonly InternalEventName[] = ['applePayMerchantValidate'];
+
+/** Internal event name → payload mapping. */
+export interface InternalEventPayloadMap {
+    applePayMerchantValidate: ApplePayMerchantValidateEvent;
+}
+
 /** All event names (spec 5.3). */
 export type EventName =
     | 'ready'

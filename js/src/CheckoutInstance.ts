@@ -22,6 +22,7 @@
 import { CheckoutElement, type CheckoutElementOptions } from './Element';
 import {
     ErrorCode,
+    APPLE_PAY_MERCHANT_VALIDATION_CAPABILITY,
     type Appearance,
     type AddressInfo,
     type AvailableWallets,
@@ -31,6 +32,7 @@ import {
     type ElementOptions,
     type ElementType,
     type EventName,
+    type InternalEventName,
     type EventPayloadMap,
     type WarningEvent,
     type GetPaymentStatusResp,
@@ -40,6 +42,12 @@ import {
     type PublicSessionView,
     type UpdateCheckoutReq,
 } from '@sunbay/checkout-sdk-protocol';
+import {
+    runMerchantValidation,
+    splitApplePayCallback,
+    type ExpressCheckoutCallbackOptions,
+    type MerchantValidationHandler,
+} from './applePayMerchantValidation';
 
 /**
  * The minimal transport interface CheckoutInstance depends on (satisfied by MainFrameTransport).
@@ -49,8 +57,8 @@ import {
  */
 export interface InstanceTransport {
     request(name: CommandName, payload: unknown): Promise<unknown>;
-    on(event: EventName, handler: (payload: unknown) => void): void;
-    off(event: EventName, handler: (payload: unknown) => void): void;
+    on(event: EventName | InternalEventName, handler: (payload: unknown) => void): void;
+    off(event: EventName | InternalEventName, handler: (payload: unknown) => void): void;
     onHello(handler: (hello: unknown) => void): void;
     setRuntimeId(runtimeId: string): void;
     createHiddenIframe(): unknown;
@@ -179,6 +187,10 @@ export class CheckoutInstance {
     private pendingConfirm: PendingConfirm | null = null;
     /** The paymentResult event subscription handler (unbound on destroy). */
     private readonly paymentResultHandler: (payload: unknown) => void;
+    /** The internal applePayMerchantValidate subscription handler (unbound on destroy). */
+    private readonly merchantValidateHandler: (payload: unknown) => void;
+    /** The merchant's Apple Pay validation callback and the Element that owns it (at most one). */
+    private merchantValidation: { elementId: string; handler: MerchantValidationHandler } | null = null;
 
     private destroyed = false;
 
@@ -200,6 +212,11 @@ export class CheckoutInstance {
             this.handlePaymentResult(payload);
         };
         this.transport.on('paymentResult', this.paymentResultHandler);
+
+        this.merchantValidateHandler = (payload: unknown): void => {
+            void this.handleMerchantValidate(payload);
+        };
+        this.transport.on('applePayMerchantValidate', this.merchantValidateHandler);
     }
 
     /**
@@ -215,9 +232,22 @@ export class CheckoutInstance {
      * @returns The newly created CheckoutElement.
      * @throws INSTANCE_DESTROYED when already destroyed; ELEMENT_CONFLICT on a mutual-exclusion conflict.
      */
-    create(type: ElementType, options?: ElementOptions): CheckoutElement {
+    create(type: ElementType, options?: ElementOptions | ExpressCheckoutCallbackOptions): CheckoutElement {
         this.assertAlive();
-        this.assertNoConflict(type, options);
+        let wireOptions = options as ElementOptions | undefined;
+        let validationHandler: MerchantValidationHandler | undefined;
+        if (type === 'expressCheckout' && options) {
+            const split = splitApplePayCallback(options as ExpressCheckoutCallbackOptions);
+            wireOptions = split.wire;
+            validationHandler = split.handler;
+            if (validationHandler && !this.capabilities.includes(APPLE_PAY_MERCHANT_VALIDATION_CAPABILITY)) {
+                throw makeError(
+                    ErrorCode.UNSUPPORTED_CAPABILITY,
+                    'The checkout runtime does not support onMerchantValidation'
+                );
+            }
+        }
+        this.assertNoConflict(type, wireOptions);
 
         const elementId = genId('el');
         const elementOpts: CheckoutElementOptions = {
@@ -226,7 +256,7 @@ export class CheckoutInstance {
             hostOrigin: this.hostOrigin,
             checkoutId: this.checkoutId,
             transport: this.transport,
-            initialOptions: options,
+            initialOptions: wireOptions,
             colorScheme: this.appearance?.colorScheme,
             appearance: this.appearance,
             locale: this.locale,
@@ -234,6 +264,9 @@ export class CheckoutInstance {
         };
         const element = CheckoutElement.create(elementOpts);
         this.elements.set(elementId, element);
+        if (validationHandler) {
+            this.merchantValidation = { elementId, handler: validationHandler };
+        }
         return element;
     }
 
@@ -492,6 +525,8 @@ export class CheckoutInstance {
             return;
         }
         this.destroyed = true;
+        this.merchantValidation = null;
+        this.transport.off('applePayMerchantValidate', this.merchantValidateHandler);
 
         // Release all Element handles.
         for (const element of this.elements.values()) {
@@ -590,6 +625,36 @@ export class CheckoutInstance {
             return;
         }
         this.elements.delete(elementId);
+        if (this.merchantValidation?.elementId === elementId) {
+            this.merchantValidation = null;
+        }
+    }
+
+    /**
+     * Handle the internal applePayMerchantValidate event: run the merchant callback and answer with
+     * the applePayMerchantValidated command. A result that arrives after the owning Element or the
+     * instance is gone is dropped. Never throws.
+     */
+    private async handleMerchantValidate(payload: unknown): Promise<void> {
+        if (this.destroyed || typeof payload !== 'object' || payload === null) {
+            return;
+        }
+        const { validationId, validationUrl } = payload as { validationId?: unknown; validationUrl?: unknown };
+        if (typeof validationId !== 'string' || typeof validationUrl !== 'string') {
+            return;
+        }
+        const owner = this.merchantValidation;
+        const outcome = owner
+            ? await runMerchantValidation(owner.handler, validationUrl)
+            : { error: { message: 'No onMerchantValidation handler is registered' } };
+        if (this.destroyed || (owner && this.merchantValidation !== owner)) {
+            return;
+        }
+        try {
+            await this.transport.request('applePayMerchantValidated', { validationId, ...outcome });
+        } catch {
+            // The runtime drops unknown or expired ids; nothing to recover on the SDK side.
+        }
     }
 
     /** Handle the paymentResult event: fulfill the pending confirm by operationId; late/mismatched ones are ignored. */
