@@ -221,6 +221,8 @@ passing `onMerchantValidation` to the `expressCheckout` Element:
 checkout.create('expressCheckout', {
     paymentMethods: {
         applePay: {
+            // Your own Apple Merchant ID. It is required together with onMerchantValidation.
+            merchantIdentifier: 'merchant.com.example',
             // Call your own server; it asks Apple for the merchant session with your certificate.
             onMerchantValidation: async ({ validationUrl }) => {
                 const res = await fetch('/apple-pay/validate', {
@@ -235,6 +237,9 @@ checkout.create('expressCheckout', {
 });
 ```
 
+- `merchantIdentifier` and `onMerchantValidation` are a pair: set both or neither. The identifier is
+  your Apple Merchant ID (it starts with `merchant.`); the runtime sends it with the Apple Pay payment
+  so the platform can match your own Apple Pay configuration.
 - Resolve with `{ session }`, the merchant session object Apple returned. Reject to fail the
   validation; the SDK then emits the `error` event with `method: 'APPLE_PAY'` and
   `stage: 'merchantValidation'`.
@@ -243,7 +248,7 @@ checkout.create('expressCheckout', {
   runtime, but your callback keeps running until it settles, so set your own timeout on the call to your server.
 - **Your server must check that `validationUrl` points to an Apple host before requesting it.**
   The SDK does not check it for you.
-- The callback is read when the Element is created. `update()` rejects it with `INVALID_OPTIONS`.
+- Both options are read when the Element is created. `update()` rejects them with `INVALID_OPTIONS`.
 - If the checkout runtime does not support it yet, `create('expressCheckout', ...)` throws
   `UNSUPPORTED_CAPABILITY` instead of falling back to the platform certificate.
 

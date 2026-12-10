@@ -22,6 +22,9 @@ export const MAX_MERCHANT_SESSION_BYTES = 65536;
 /** Longest error message forwarded to the runtime. */
 const MAX_ERROR_MESSAGE_LENGTH = 200;
 
+/** Apple Merchant IDs are reverse-DNS names that start with `merchant.`. */
+const MERCHANT_IDENTIFIER_PATTERN = /^merchant\.[A-Za-z0-9._-]{1,200}$/;
+
 /**
  * Validates the merchant with Apple. Receives Apple's `validationUrl`, must resolve with the Apple
  * merchant session object returned by the merchant's own server. The merchant server must check
@@ -31,11 +34,21 @@ export type MerchantValidationHandler = (args: {
     validationUrl: string;
 }) => Promise<{ session: Record<string, unknown> }>;
 
-/** Apple Pay options as accepted from the merchant (adds the callback, hides the wire flag). */
-export interface ApplePayCallbackOptions extends Omit<ApplePayOptions, 'merchantValidation'> {
-    /** Validate the merchant with the merchant's own certificate. Creation-only. */
-    onMerchantValidation?: MerchantValidationHandler;
-}
+type ApplePayBaseOptions = Omit<ApplePayOptions, 'merchantValidation' | 'merchantIdentifier'>;
+
+/**
+ * Apple Pay options as accepted from the merchant. `merchantIdentifier` and `onMerchantValidation`
+ * come as a pair: both are set (merchant holds its own Apple certificate) or neither is. Both are
+ * creation-only.
+ */
+export type ApplePayCallbackOptions =
+    | (ApplePayBaseOptions & { merchantIdentifier?: undefined; onMerchantValidation?: undefined })
+    | (ApplePayBaseOptions & {
+          /** The merchant's own Apple Merchant ID, for example `merchant.com.example`. */
+          merchantIdentifier: string;
+          /** Validate the merchant with the merchant's own certificate. */
+          onMerchantValidation: MerchantValidationHandler;
+      });
 
 /** `expressCheckout` options as accepted from the merchant. */
 export interface ExpressCheckoutCallbackOptions extends Omit<ExpressCheckoutElementOptions, 'paymentMethods'> {
@@ -98,6 +111,33 @@ export function splitApplePayCallback(options: ExpressCheckoutCallbackOptions): 
 }
 
 /**
+ * Check that `merchantIdentifier` and `onMerchantValidation` are set together and that the
+ * identifier looks like an Apple Merchant ID.
+ * @throws CheckoutError with code INVALID_OPTIONS
+ */
+export function assertApplePayPair(options: ExpressCheckoutCallbackOptions): void {
+    const applePay = options.paymentMethods?.applePay;
+    if (typeof applePay !== 'object' || applePay === null) {
+        return;
+    }
+    const { merchantIdentifier, onMerchantValidation } = applePay as {
+        merchantIdentifier?: unknown;
+        onMerchantValidation?: unknown;
+    };
+    const hasCallback = onMerchantValidation !== undefined;
+    const hasIdentifier = merchantIdentifier !== undefined;
+    if (!hasCallback && !hasIdentifier) {
+        return;
+    }
+    if (typeof onMerchantValidation !== 'function' || typeof merchantIdentifier !== 'string') {
+        throw makeError('applePay.merchantIdentifier and applePay.onMerchantValidation must be set together');
+    }
+    if (!MERCHANT_IDENTIFIER_PATTERN.test(merchantIdentifier)) {
+        throw makeError('applePay.merchantIdentifier must be an Apple Merchant ID such as merchant.com.example');
+    }
+}
+
+/**
  * Run the merchant callback and check its result. Never throws: a rejection, a synchronous throw,
  * a non-plain-object `session`, or a session over {@link MAX_MERCHANT_SESSION_BYTES} all become
  * `{ error }`. Neither the session nor the URL is logged.
@@ -132,7 +172,7 @@ export async function runMerchantValidation(
 }
 
 /**
- * Reject an `update()` patch that tries to change the creation-only callback or its wire flag.
+ * Reject an `update()` patch that tries to change the creation-only callback, identifier or wire flag.
  * @throws CheckoutError with code INVALID_OPTIONS
  */
 export function assertNoMerchantValidationPatch(patch: unknown): void {
@@ -141,8 +181,10 @@ export function assertNoMerchantValidationPatch(patch: unknown): void {
     if (
         typeof applePay === 'object' &&
         applePay !== null &&
-        ('onMerchantValidation' in applePay || 'merchantValidation' in applePay)
+        ('onMerchantValidation' in applePay ||
+            'merchantValidation' in applePay ||
+            'merchantIdentifier' in applePay)
     ) {
-        throw makeError('applePay.onMerchantValidation can only be set when the Element is created');
+        throw makeError('applePay.onMerchantValidation and applePay.merchantIdentifier can only be set when the Element is created');
     }
 }

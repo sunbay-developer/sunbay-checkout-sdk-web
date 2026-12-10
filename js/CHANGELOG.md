@@ -8,6 +8,10 @@ All notable changes to `@sunbay/checkout-sdk-js` are documented here. The format
 
 ### Added
 
+- `paymentMethods.applePay.merchantIdentifier`: the merchant's own Apple Merchant ID, required together with
+  `onMerchantValidation` (a pair, both creation-only). The runtime sends it with the Apple Pay payment so the
+  backend can match the merchant's own Apple Pay configuration (`OWN_MERCHANT`). New protocol field
+  `ApplePayOptions.merchantIdentifier`.
 - `paymentMethods.applePay.onMerchantValidation` for the `expressCheckout` Element: validate the Apple Pay
   merchant with the merchant's own certificate. Protocol additions: option flag `merchantValidation`,
   internal event `applePayMerchantValidate`, command `applePayMerchantValidated`, capability

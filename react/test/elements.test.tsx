@@ -141,10 +141,11 @@ describe('Element components', () => {
     });
 
     describe('applePay onMerchantValidation', () => {
+        const MID = 'merchant.test.example';
         const validation = (tag: string) => async () => ({ session: { tag } });
         const withCallback = (fn: () => Promise<{ session: Record<string, unknown> }>, extra: object = {}) => (
             <ExpressCheckoutElement
-                options={{ paymentMethods: { applePay: { onMerchantValidation: fn, ...extra } } } as never}
+                options={{ paymentMethods: { applePay: { merchantIdentifier: MID, onMerchantValidation: fn, ...extra } } } as never}
             />
         );
 
@@ -174,6 +175,32 @@ describe('Element components', () => {
             view.rerender(tree(withCallback(validation('a'), { buttonTheme: 'white' })));
             expect(element.update).toHaveBeenCalledTimes(1);
             expect(element.update).toHaveBeenCalledWith({ paymentMethods: { applePay: { buttonTheme: 'white' } } });
+        });
+
+        it('keeps merchantIdentifier out of update patches and recreates when it changes', async () => {
+            const view = await renderReady(withCallback(validation('a'), { buttonTheme: 'black' }));
+            const element = fake.instance.elements[0];
+            view.rerender(tree(withCallback(validation('a'), { buttonTheme: 'white' })));
+            expect(JSON.stringify(element.update.mock.calls)).not.toContain('merchantIdentifier');
+            expect(fake.instance.create).toHaveBeenCalledTimes(1);
+            view.rerender(
+                tree(
+                    <ExpressCheckoutElement
+                        options={
+                            {
+                                paymentMethods: {
+                                    applePay: {
+                                        merchantIdentifier: 'merchant.other.example',
+                                        onMerchantValidation: validation('a'),
+                                        buttonTheme: 'white',
+                                    },
+                                },
+                            } as never
+                        }
+                    />,
+                ),
+            );
+            expect(fake.instance.create).toHaveBeenCalledTimes(2);
         });
 
         it('adding or removing the callback recreates the element', async () => {

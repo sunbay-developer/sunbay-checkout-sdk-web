@@ -195,6 +195,7 @@ your own certificate. See "Apple Pay merchant validation by the merchant" in the
     options={{
         paymentMethods: {
             applePay: {
+                merchantIdentifier: 'merchant.com.example',
                 onMerchantValidation: async ({ validationUrl }) => ({
                     session: await validateOnMyServer(validationUrl),
                 }),
@@ -205,8 +206,8 @@ your own certificate. See "Apple Pay merchant validation by the merchant" in the
 ```
 
 An inline callback is fine: the component keeps one stable function for the SDK and always calls
-the latest one. Adding or removing the callback recreates the Element; it is never sent through
-`update`.
+the latest one. Adding or removing the callback, or changing `merchantIdentifier`, recreates the Element; neither is
+sent through `update`.
 
 ## Next.js (App Router)
 
