@@ -1,6 +1,6 @@
 {
     "name": "@sunbay/checkout-sdk-react",
-    "version": "0.6.0",
+    "version": "0.6.1",
     "description": "React bindings for the Sunbay Checkout Web SDK.",
     "repository": {
         "type": "git",
