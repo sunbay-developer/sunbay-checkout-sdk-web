@@ -78,17 +78,22 @@ function makeInstance(capabilities: string[]): { instance: CheckoutInstance; tra
 
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const CAP = APPLE_PAY_MERCHANT_VALIDATION_CAPABILITY;
+const MID = 'merchant.test.example';
 
 describe('splitApplePayCallback', () => {
     it('strips the function and sets the flag without mutating the input', () => {
         const handler = async () => ({ session: {} });
         const input: ExpressCheckoutCallbackOptions = {
             buttonHeight: 44,
-            paymentMethods: { applePay: { buttonType: 'buy', onMerchantValidation: handler }, googlePay: true },
+            paymentMethods: { applePay: { buttonType: 'buy', merchantIdentifier: MID, onMerchantValidation: handler }, googlePay: true },
         };
         const { wire, handler: got } = splitApplePayCallback(input);
         expect(got).toBe(handler);
-        expect(wire.paymentMethods?.applePay).toEqual({ buttonType: 'buy', merchantValidation: 'merchant' });
+        expect(wire.paymentMethods?.applePay).toEqual({
+            buttonType: 'buy',
+            merchantIdentifier: MID,
+            merchantValidation: 'merchant',
+        });
         expect(wire.paymentMethods?.googlePay).toBe(true);
         expect(wire.buttonHeight).toBe(44);
         expect(JSON.stringify(wire)).not.toContain('onMerchantValidation');
@@ -137,7 +142,7 @@ describe('CheckoutInstance with onMerchantValidation', () => {
         const { instance } = makeInstance(['card']);
         expect(() =>
             instance.create('expressCheckout', {
-                paymentMethods: { applePay: { onMerchantValidation: async () => ({ session: {} }) } },
+                paymentMethods: { applePay: { merchantIdentifier: MID, onMerchantValidation: async () => ({ session: {} }) } },
             })
         ).toThrowError(expect.objectContaining({ code: ErrorCode.UNSUPPORTED_CAPABILITY }));
     });
@@ -145,7 +150,7 @@ describe('CheckoutInstance with onMerchantValidation', () => {
     it('creates the element without the function in its options when supported', () => {
         const { instance } = makeInstance([CAP]);
         const el = instance.create('expressCheckout', {
-            paymentMethods: { applePay: { onMerchantValidation: async () => ({ session: {} }) } },
+            paymentMethods: { applePay: { merchantIdentifier: MID, onMerchantValidation: async () => ({ session: {} }) } },
         });
         expect(JSON.stringify((el as unknown as { options: unknown }).options)).toContain('"merchantValidation":"merchant"');
     });
@@ -156,6 +161,7 @@ describe('CheckoutInstance with onMerchantValidation', () => {
         instance.create('expressCheckout', {
             paymentMethods: {
                 applePay: {
+                    merchantIdentifier: MID,
                     onMerchantValidation: async ({ validationUrl }) => {
                         seen.push(validationUrl);
                         return { session: { ok: 1 } };
@@ -175,7 +181,7 @@ describe('CheckoutInstance with onMerchantValidation', () => {
     it('sends an error answer when the handler rejects', async () => {
         const { instance, transport } = makeInstance([CAP]);
         instance.create('expressCheckout', {
-            paymentMethods: { applePay: { onMerchantValidation: async () => Promise.reject(new Error('nope')) } },
+            paymentMethods: { applePay: { merchantIdentifier: MID, onMerchantValidation: async () => Promise.reject(new Error('nope')) } },
         });
         transport.emit('applePayMerchantValidate', { validationId: 'v2', validationUrl: 'https://apple/x' });
         await flush();
@@ -199,6 +205,7 @@ describe('CheckoutInstance with onMerchantValidation', () => {
         const el = instance.create('expressCheckout', {
             paymentMethods: {
                 applePay: {
+                    merchantIdentifier: MID,
                     onMerchantValidation: () => new Promise((r) => (release = r as typeof release)),
                 },
             },
@@ -213,10 +220,10 @@ describe('CheckoutInstance with onMerchantValidation', () => {
     it('rejects update patches that carry the callback or the flag, and sends other patches', async () => {
         const { instance, transport } = makeInstance([CAP]);
         const el = instance.create('expressCheckout', {
-            paymentMethods: { applePay: { onMerchantValidation: async () => ({ session: {} }) } },
+            paymentMethods: { applePay: { merchantIdentifier: MID, onMerchantValidation: async () => ({ session: {} }) } },
         });
         await expect(
-            el.update({ paymentMethods: { applePay: { onMerchantValidation: async () => ({ session: {} }) } } } as never)
+            el.update({ paymentMethods: { applePay: { merchantIdentifier: MID, onMerchantValidation: async () => ({ session: {} }) } } } as never)
         ).rejects.toMatchObject({ code: ErrorCode.INVALID_OPTIONS });
         await expect(
             el.update({ paymentMethods: { applePay: { merchantValidation: 'merchant' } } })
@@ -224,5 +231,51 @@ describe('CheckoutInstance with onMerchantValidation', () => {
         expect(transport.requests.some((r) => r.name === 'updateElement')).toBe(false);
         await el.update({ paymentMethods: { applePay: { buttonTheme: 'white' } } });
         expect(transport.requests.some((r) => r.name === 'updateElement')).toBe(true);
+    });
+
+    it('create requires merchantIdentifier together with the callback, and the callback together with merchantIdentifier', () => {
+        const { instance } = makeInstance([CAP]);
+        const fn = async () => ({ session: {} });
+        const bad = [
+            { paymentMethods: { applePay: { onMerchantValidation: fn } } },
+            { paymentMethods: { applePay: { merchantIdentifier: MID } } },
+            { paymentMethods: { applePay: { merchantIdentifier: '', onMerchantValidation: fn } } },
+            { paymentMethods: { applePay: { merchantIdentifier: 'not-a-merchant-id', onMerchantValidation: fn } } },
+        ];
+        for (const options of bad) {
+            expect(() => instance.create('expressCheckout', options as never)).toThrowError(
+                expect.objectContaining({ code: ErrorCode.INVALID_OPTIONS })
+            );
+        }
+        expect(() =>
+            instance.create('expressCheckout', {
+                paymentMethods: { applePay: { merchantIdentifier: MID, onMerchantValidation: fn } },
+            })
+        ).not.toThrow();
+    });
+
+    it('sends merchantIdentifier on the wire next to the flag', () => {
+        const { instance } = makeInstance([CAP]);
+        const el = instance.create('expressCheckout', {
+            paymentMethods: {
+                applePay: { merchantIdentifier: MID, onMerchantValidation: async () => ({ session: {} }) },
+            },
+        });
+        expect((el as unknown as { options: unknown }).options).toEqual({
+            paymentMethods: { applePay: { merchantIdentifier: MID, merchantValidation: 'merchant' } },
+        });
+    });
+
+    it('rejects update patches that carry merchantIdentifier', async () => {
+        const { instance, transport } = makeInstance([CAP]);
+        const el = instance.create('expressCheckout', {
+            paymentMethods: {
+                applePay: { merchantIdentifier: MID, onMerchantValidation: async () => ({ session: {} }) },
+            },
+        });
+        await expect(
+            el.update({ paymentMethods: { applePay: { merchantIdentifier: 'merchant.other.example' } } } as never)
+        ).rejects.toMatchObject({ code: ErrorCode.INVALID_OPTIONS });
+        expect(transport.requests.some((r) => r.name === 'updateElement')).toBe(false);
     });
 });

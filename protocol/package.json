@@ -1,6 +1,6 @@
 {
     "name": "@sunbay/checkout-sdk-protocol",
-    "version": "0.6.0",
+    "version": "0.6.1",
     "description": "Shared protocol contract between the Sunbay Checkout SDK and the Sunbay-hosted runtime (single source of truth).",
     "repository": {
         "type": "git",

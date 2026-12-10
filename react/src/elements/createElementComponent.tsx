@@ -21,6 +21,7 @@ import { isDevelopment } from '../internal/env';
 import { structuralEqual } from '../internal/structuralEqual';
 import { UPDATABLE_OPTION_KEYS } from './updatableOptions';
 import {
+    getMerchantIdentifier,
     getMerchantValidation,
     stripMerchantValidation,
     withStableMerchantValidation,
@@ -94,9 +95,12 @@ export function createElementComponent(type: ElementType, displayName: string) {
         const assignedRefRef = useRef<ForwardedRef<CheckoutElement> | null>(null);
         // Bumped when an updatable key is removed, which `update` cannot express.
         const [generation, setGeneration] = useState(0);
-        // The callback is creation-only in the SDK: adding or removing it recreates the Element.
+        // The callback and merchantIdentifier are creation-only in the SDK: adding, removing or
+        // changing them recreates the Element.
         const recreateKey =
-            recreateKeyOf(props.options, updatable) + (getMerchantValidation(props.options) ? '|mv' : '');
+            recreateKeyOf(props.options, updatable) + (getMerchantValidation(props.options)
+                ? `|mv:${getMerchantIdentifier(props.options) ?? ''}`
+                : '');
 
         useEffect(() => {
             const div = divRef.current;

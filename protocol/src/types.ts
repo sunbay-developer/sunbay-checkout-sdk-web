@@ -398,6 +398,13 @@ export interface ApplePayOptions {
      * Creation-only; it cannot be changed by `update`.
      */
     merchantValidation?: 'merchant';
+    /**
+     * The merchant's own Apple Merchant ID (for example `merchant.com.example`). Set together with
+     * `merchantValidation` by direct merchants that hold their own certificate; the runtime sends it
+     * with the Apple Pay payment so the backend can match the merchant's own Apple Pay configuration.
+     * Creation-only.
+     */
+    merchantIdentifier?: string;
 }
 
 /** Google Pay single-wallet options (fine-grained options when shown). */

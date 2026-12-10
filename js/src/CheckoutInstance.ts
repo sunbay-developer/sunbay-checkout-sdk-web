@@ -43,6 +43,7 @@ import {
     type UpdateCheckoutReq,
 } from '@sunbay/checkout-sdk-protocol';
 import {
+    assertApplePayPair,
     runMerchantValidation,
     splitApplePayCallback,
     type ExpressCheckoutCallbackOptions,
@@ -237,6 +238,7 @@ export class CheckoutInstance {
         let wireOptions = options as ElementOptions | undefined;
         let validationHandler: MerchantValidationHandler | undefined;
         if (type === 'expressCheckout' && options) {
+            assertApplePayPair(options as ExpressCheckoutCallbackOptions);
             const split = splitApplePayCallback(options as ExpressCheckoutCallbackOptions);
             wireOptions = split.wire;
             validationHandler = split.handler;
