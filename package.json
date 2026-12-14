@@ -1,0 +1,14 @@
+{
+    "name": "@sunbay/checkout-sdk-web",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Sunbay Checkout Web SDK monorepo root (workspace container, not published).",
+    "type": "module",
+    "scripts": {
+        "build": "pnpm --filter @sunbay/checkout-sdk-protocol run build && pnpm --filter @sunbay/checkout-sdk-js run build && pnpm --filter @sunbay/checkout-sdk-react run build",
+        "build:react": "pnpm --filter @sunbay/checkout-sdk-react run build",
+        "build:protocol": "pnpm --filter @sunbay/checkout-sdk-protocol run build",
+        "build:js": "pnpm --filter @sunbay/checkout-sdk-js run build",
+        "type-check": "pnpm --filter @sunbay/checkout-sdk-protocol --filter @sunbay/checkout-sdk-js --filter @sunbay/checkout-sdk-react run type-check"
+    }
+}

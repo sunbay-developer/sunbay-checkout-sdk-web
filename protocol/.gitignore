@@ -1,0 +1,8 @@
+# Build output (generated at release time, not committed)
+dist/
+
+# Dependencies
+node_modules/
+
+# misc
+.DS_Store

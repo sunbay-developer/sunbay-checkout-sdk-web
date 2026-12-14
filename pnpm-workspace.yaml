@@ -1,0 +1,7 @@
+packages:
+  - protocol
+  - js
+  - react
+
+allowBuilds:
+  esbuild: true
