@@ -1,6 +1,6 @@
 # Sunbay Checkout Web SDK
 
-Embed Sunbay's payment experience in your web page. Card fields and Apple Pay / Google Pay
+Add Sunbay's payment experience to your web page. Card fields and Apple Pay / Google Pay
 buttons render inside secure, **Sunbay-hosted iframes**, so card data is entered, encrypted and
 sent within Sunbay's domain and **never touches your page**. This keeps your integration out of
 PCI card-data scope while you stay in control of layout, theming and the checkout flow.
@@ -21,7 +21,7 @@ components and hooks, and it needs `@sunbay/checkout-sdk-js` as a peer dependenc
 
 ## Quick start
 
-1. **On your server**, create a checkout session with `sessionType: 'embedded'` and your API key
+1. **On your server**, create a checkout session with `sessionType: 'element'` and your API key
    (see the [Create checkout session API](https://docs.sunbay.us/en/refspec/transactions/online/create-session)).
    Return `sessionId` and `checkoutClientSecret` to the browser over an authenticated HTTPS
    response. Never put the secret in a URL or in logs. A sandbox API key runs the whole flow in

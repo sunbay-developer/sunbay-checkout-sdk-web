@@ -70,7 +70,7 @@ export interface InitializeReq {
     /**
      * Sensitive per-session secret (optional at the protocol level; the JS SDK enforces it).
      * Returned by the merchant backend's
-     * `create-session` call when `sessionType` is `embedded`. Never log it or put it in a URL.
+     * `create-session` call when `sessionType` is `element`. Never log it or put it in a URL.
      */
     checkoutClientSecret?: string;
     /**

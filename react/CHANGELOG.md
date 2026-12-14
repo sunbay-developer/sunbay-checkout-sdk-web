@@ -4,6 +4,15 @@ All notable changes to `@sunbay/checkout-sdk-react` are documented here. The for
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This package, `@sunbay/checkout-sdk-js`
 and `@sunbay/checkout-sdk-protocol` share the same version number (lockstep).
 
+## [1.0.1] - 2026-12-14
+
+Documentation release. No runtime or API changes. Version 1.0.0 is deprecated; upgrade to 1.0.1.
+
+### Changed
+
+- Documentation and examples now use `sessionType: 'element'` (Checkout Elements) when creating the session on your
+  server. The create-session API no longer accepts `embedded`.
+
 ## [1.0.0] - 2026-12-11
 
 First stable release. Versions before 1.0.0 were pre-release builds and are deprecated; upgrade to 1.0.0.

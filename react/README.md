@@ -26,7 +26,7 @@ npm i @sunbay/checkout-sdk-react
 The snippets in this README are minimal sketches. Replace the markup, loading states and error
 handling with your own UI code.
 
-1. **Server:** create the checkout session with `sessionType: 'embedded'` using your API key, and
+1. **Server:** create the checkout session with `sessionType: 'element'` using your API key, and
    return `sessionId` and `checkoutClientSecret` to the browser over an authenticated HTTPS
    response. Never put the secret in a URL or in logs. A sandbox API key runs the whole flow in the
    sandbox, and the SDK needs no extra setting for it. The SDK connects to the production checkout
@@ -132,7 +132,7 @@ Provider options change at runtime as described in
 
 ### Saved cards
 
-Create the session with `allowSaveCard: true` and a `customerId`, which only works for `embedded`
+Create the session with `allowSaveCard: true` and a `customerId`, which only works for `element`
 and `sdk` sessions. The response then carries `customerAccessSecret`. Pass it to the Provider.
 `cardOnFile` is fixed at creation, so changing it recreates the Element and clears what the
 buyer typed.
@@ -236,7 +236,7 @@ there.
 | `elements.getElement(...)` | `ref` on the Element component (a `CheckoutElement`) |
 
 Differences: you do not fetch card data or tokens (card data never reaches your page), the
-session is created on your server with an `embedded` session type, and `confirm()` can resolve
+session is created on your server with an `element` session type, and `confirm()` can resolve
 with `pending`.
 
 ## More

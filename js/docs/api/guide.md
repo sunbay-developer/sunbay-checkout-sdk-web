@@ -1,6 +1,6 @@
 # Sunbay Checkout JS SDK — Integration Guide
 
-`@sunbay/checkout-sdk-js` is the browser JavaScript SDK for embedding Sunbay
+`@sunbay/checkout-sdk-js` is the browser JavaScript SDK for adding Sunbay
 Checkout into a merchant web page. It renders payment UI — split or combined
 card fields, an address form, and Apple Pay / Google Pay express buttons —
 inside **secure, Sunbay-hosted iframes**, so that **card data never touches the
@@ -71,9 +71,9 @@ an authenticated HTTPS response:
 
 | Request / response field | What to do |
 | --- | --- |
-| `sessionType: 'embedded'` | Required for the web SDK. With the default `hosted_page` the response has no `checkoutClientSecret`, so the SDK cannot be used. |
-| `sessionId`, `checkoutClientSecret` | Returned for `embedded` sessions. Pass both to `createCheckout`. |
-| `customerId` + `allowSaveCard: true` | Enables saved cards. `customerId` is required when `allowSaveCard` is `true`. Saved cards are only supported for `embedded` and `sdk` sessions. Hosted Checkout (`hosted_page`) does not support them. |
+| `sessionType: 'element'` | Required for the web SDK. With the default `hosted_page` the response has no `checkoutClientSecret`, so the SDK cannot be used. |
+| `sessionId`, `checkoutClientSecret` | Returned for `element` sessions. Pass both to `createCheckout`. |
+| `customerId` + `allowSaveCard: true` | Enables saved cards. `customerId` is required when `allowSaveCard` is `true`. Saved cards are only supported for `element` and `sdk` sessions. Hosted Checkout (`hosted_page`) does not support them. |
 | `customerAccessSecret` | Returned only when the request carried a `customerId`. Pass it to `createCheckout` so the `card` Element can list, save and use saved cards. |
 | `notifyUrl` | Optional. Without it no webhook is sent. With it, the final result arrives as `checkout.session.result` with `orderStatus` `S` (paid), `F` (failed) or `C` (closed). |
 | `timeExpire` | A session is valid for 30 minutes. After it expires or is closed, create a new session with a **new** `referenceOrderId` (one session per order). |

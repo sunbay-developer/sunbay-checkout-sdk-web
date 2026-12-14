@@ -52,7 +52,7 @@ export interface CreateCheckoutOptions {
     sessionId: string;
     /**
      * Client secret of the session (required). Returned by the merchant backend's `create-session`
-     * call when `sessionType` is `embedded`. Hand it to the browser over an authenticated HTTPS
+     * call when `sessionType` is `element`. Hand it to the browser over an authenticated HTTPS
      * response; never put it in a URL or write it to logs.
      */
     checkoutClientSecret: string;
@@ -129,7 +129,7 @@ const defaultTransportFactory: TransportFactory = ({ checkoutId, hostOrigin }) =
  * @example
  * const checkout = await createCheckout({
  *     sessionId: 'sess_x',
- *     checkoutClientSecret: 'ccs_x', // from your backend's create-session (sessionType: embedded)
+ *     checkoutClientSecret: 'ccs_x', // from your backend's create-session (sessionType: element)
  *     env: 'prod',
  * });
  */

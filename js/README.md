@@ -1,6 +1,6 @@
 # @sunbay/checkout-sdk-js
 
-Browser JS SDK for embedding **Sunbay Checkout** into merchant web pages. Payment UI
+Browser JS SDK for using **Sunbay Checkout** Elements in merchant web pages. Payment UI
 renders inside Sunbay-hosted iframes, so card data never touches your page (PCI scope
 stays out of your integration).
 
@@ -15,7 +15,7 @@ The protocol types (`@sunbay/checkout-sdk-protocol`) come in transitively.
 ## Quick start
 
 Create the checkout session **server-side** (your backend holds the API key, and creates the
-session with `sessionType: 'embedded'`) and pass the `sessionId` and the returned
+session with `sessionType: 'element'`) and pass the `sessionId` and the returned
 `checkoutClientSecret` to the browser.
 
 ```ts
@@ -36,7 +36,7 @@ const outcome = await checkout.confirm();
 | Option | Description |
 | --- | --- |
 | `sessionId` | Required. Server-created session id. |
-| `checkoutClientSecret` | Required. Returned by your backend's `create-session` when `sessionType` is `'embedded'`. Pass it to the browser over an authenticated HTTPS response only; never put it in a URL or write it to logs. A missing, blank or non-string value rejects with `INVALID_OPTIONS`. |
+| `checkoutClientSecret` | Required. Returned by your backend's `create-session` when `sessionType` is `'element'`. Pass it to the browser over an authenticated HTTPS response only; never put it in a URL or write it to logs. A missing, blank or non-string value rejects with `INVALID_OPTIONS`. |
 | `customerAccessSecret` | Optional. Enables saved cards in the `card` Element for an authenticated end user (returned by your backend, for example when `create-session` is called with a `customerId`). Set once; create a new checkout to change it. Never put it in a URL or write it to logs. `null` or blank means not provided, so you can pass the `create-session` value through. Control the behavior with the `card` Element option `cardOnFile: { enabled?, saveByDefault? }` (fixed at creation; recreate the Element to change it). The session must be created with `allowSaveCard: true` (which also requires a `customerId`). |
 | `signal` | Optional `AbortSignal`. Aborting before the instance resolves rejects `createCheckout` with `CANCELLED` and tears down the iframe and transport. An already-aborted signal rejects without creating an iframe. `CANCELLED` is a caller-initiated cancel, not a failure. |
 | `env` | `'test' \| 'prod'`, default `'prod'`. Which Sunbay checkout environment the SDK connects to. When omitted, the SDK connects to production. A sandbox API key still runs the flow in the sandbox whichever you choose. |
